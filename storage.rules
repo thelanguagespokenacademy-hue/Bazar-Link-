@@ -1,0 +1,52 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.role == 'admin' ||
+        request.auth.token.email == 'sultanawaischeema@gmail.com'
+      );
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Product images: public read, write restricted to owning seller or admin
+    match /products/{sellerId}/{imageFile} {
+      allow read: if true;
+      allow write: if (
+        (isVerified() && request.auth.uid == sellerId) || isAdmin()
+      ) && isValidImageUpload();
+      allow delete: if (isVerified() && request.auth.uid == sellerId) || isAdmin();
+    }
+
+    // Seller shop logos: public read, write restricted to owning seller or admin
+    match /sellers/{sellerId}/{logoFile} {
+      allow read: if true;
+      allow write: if (
+        (isVerified() && request.auth.uid == sellerId) || isAdmin()
+      ) && isValidImageUpload();
+      allow delete: if (isVerified() && request.auth.uid == sellerId) || isAdmin();
+    }
+
+    // Storefront banners: public read, admin-only write
+    match /banners/{bannerFile} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
+    }
+  }
+}

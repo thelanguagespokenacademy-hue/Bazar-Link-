@@ -1,0 +1,6 @@
+{
+  "name": "BazaarLink",
+  "description": "Local buyer-seller marketplace for Mobiles, Cloths, and Airbuds with final WhatsApp order confirmation on 03494300060, live order tracking, 2% commission ledger, and complaint station.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

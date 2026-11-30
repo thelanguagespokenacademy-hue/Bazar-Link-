@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Marketplace user profile with platform role and account status",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["buyer", "seller", "admin"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["active", "pending", "blocked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "name", "email", "phone", "status", "createdAt"]
+    },
+    "Seller": {
+      "title": "Seller",
+      "description": "Seller shop profile, approval flag, commission override, and balance",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shopName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "logo": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "minLength": 4, "maxLength": 800 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "approved": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "blocked"] },
+        "commissionRate": { "type": "number" },
+        "balance": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "shopName", "logo", "description", "city", "approved", "status", "balance", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Marketplace category such as Cloths, Kurta & Ethnic, Mobiles, or Airbuds",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "image": { "type": "string", "maxLength": 500 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "icon", "image", "order", "active", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Seller product listing requiring admin approval, with optional fashion and Virtual Try-On fields",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerShopName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sellerCity": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 4, "maxLength": 1600 },
+        "price": { "type": "number" },
+        "stock": { "type": "number" },
+        "images": { "type": "array" },
+        "categoryId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "rejectReason": { "type": "string", "maxLength": 400 },
+        "discount": { "type": "number" },
+        "gender": { "type": "string", "enum": ["men", "women", "boys", "girls", "unisex"] },
+        "ageGroup": { "type": "string", "enum": ["kids_2_5", "kids_6_9", "kids_10_14", "teens", "adults"] },
+        "subCategory": { "type": "string", "maxLength": 80 },
+        "sizes": { "type": "array" },
+        "colors": { "type": "array" },
+        "brand": { "type": "string", "maxLength": 80 },
+        "fabric": { "type": "string", "maxLength": 80 },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "tryOnImage": { "type": "string", "maxLength": 800000 },
+        "tryOnType": { "type": "string", "enum": ["upper", "lower", "full"] },
+        "isTrending": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sellerId", "sellerShopName", "sellerCity", "title", "description", "price", "stock", "images", "categoryId", "categoryName", "status", "rejectReason", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Marketplace order with WhatsApp confirmation, commission breakdown, and tracking timeline",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackingCode": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sellerId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerShopName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "sellerEarning": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled"] },
+        "tracking": { "type": "array" },
+        "address": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "paymentMethod": { "type": "string", "enum": ["WhatsApp COD", "Local Pickup"] },
+        "whatsappConfirmed": { "type": "boolean" },
+        "commissionSettled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "trackingCode", "buyerId", "buyerName", "sellerId", "sellerShopName", "items", "total", "commissionRate", "commissionAmount", "sellerEarning", "status", "tracking", "address", "city", "phone", "paymentMethod", "whatsappConfirmed", "commissionSettled", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Complaint Station ticket with replies and seller assignment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "buyerId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sellerId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerShopName": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "minLength": 6, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "assignedToSeller": { "type": "boolean" },
+        "replies": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderId", "buyerId", "buyerName", "sellerId", "sellerShopName", "message", "status", "assignedToSeller", "replies", "createdAt", "updatedAt"]
+    },
+    "Payout": {
+      "title": "Payout",
+      "description": "Seller balance payout request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerShopName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["requested", "paid"] },
+        "accountNote": { "type": "string", "maxLength": 200 },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "paidAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sellerId", "sellerShopName", "amount", "status", "accountNote", "requestedAt"]
+    },
+    "GlobalSettings": {
+      "title": "GlobalSettings",
+      "description": "Global marketplace configuration managed by admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^global$" },
+        "defaultCommission": { "type": "number" },
+        "whatsappNumber": { "type": "string", "minLength": 10, "maxLength": 24 },
+        "storeName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "banners": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "defaultCommission", "whatsappNumber", "storeName", "banners", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User accounts and roles (buyer, seller, admin)"
+    },
+    "/sellers/{uid}": {
+      "schema": { "$ref": "#/entities/Seller" },
+      "description": "Seller shop profiles, approval status, commission override, and balance"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Marketplace categories (Mobiles, Cloths, Airbuds, etc.)"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Multi-vendor product catalog with moderation statuses and fashion try-on attributes"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Orders with WhatsApp confirmation, commission split, and tracking timeline"
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Complaint Station tickets and replies"
+    },
+    "/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/Payout" },
+      "description": "Seller payout requests and settlement records"
+    },
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/GlobalSettings" },
+      "description": "Global platform settings at /settings/global"
+    }
+  }
+}
