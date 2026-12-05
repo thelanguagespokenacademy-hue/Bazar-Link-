@@ -3,14 +3,12 @@ import type { OrderItem, TimestampLike } from './utils-types';
 import {
   DEFAULT_COMMISSION,
   DEFAULT_WHATSAPP,
-  TRYON_ASSETS,
   type FashionAgeGroup,
   type FashionGender,
   type ProductDoc,
   type ProductStatus,
   type SellerProfile,
   type SellerStatus,
-  type TryOnType,
 } from './types';
 
 export function formatPKR(amount: number): string {
@@ -146,8 +144,7 @@ function inferFashionDefaults(title: string, categoryName: string, description: 
     return {
       isClothing: false,
       subCategory: categoryName || 'General',
-      tryOnImage: '',
-      tryOnType: undefined as TryOnType | undefined,
+      tryOnDelivery: false,
       sizes: [] as string[],
       colors: [] as string[],
       gender: 'unisex' as FashionGender,
@@ -157,33 +154,19 @@ function inferFashionDefaults(title: string, categoryName: string, description: 
   }
 
   let subCategory = 'Shirts';
-  let tryOnImage: string = TRYON_ASSETS.tshirt;
-  let tryOnType: TryOnType = 'upper';
 
   if (text.includes('hoodie') || text.includes('fleece') || text.includes('sweatshirt')) {
     subCategory = 'Hoodies';
-    tryOnImage = TRYON_ASSETS.hoodie;
-    tryOnType = 'upper';
   } else if (text.includes('jacket') || text.includes('trucker') || text.includes('coat')) {
     subCategory = 'Jackets';
-    tryOnImage = TRYON_ASSETS.jacket;
-    tryOnType = 'upper';
   } else if (text.includes('kurta') || text.includes('kameez') || text.includes('shalwar')) {
     subCategory = 'Kurta/Shalwar Kameez';
-    tryOnImage = TRYON_ASSETS.kurta;
-    tryOnType = 'upper';
   } else if (text.includes('jean') || text.includes('trouser') || text.includes('chino')) {
     subCategory = 'Jeans';
-    tryOnImage = TRYON_ASSETS.jeans;
-    tryOnType = 'lower';
   } else if (text.includes('dress') || text.includes('frock') || text.includes('abaya') || text.includes('lawn')) {
     subCategory = 'Dresses';
-    tryOnImage = TRYON_ASSETS.dress;
-    tryOnType = 'full';
   } else if (text.includes('t-shirt') || text.includes('tee')) {
     subCategory = 'T-shirts';
-    tryOnImage = TRYON_ASSETS.tshirt;
-    tryOnType = 'upper';
   }
 
   let gender: FashionGender = 'unisex';
@@ -221,8 +204,7 @@ function inferFashionDefaults(title: string, categoryName: string, description: 
   return {
     isClothing: true,
     subCategory,
-    tryOnImage,
-    tryOnType,
+    tryOnDelivery: true,
     sizes,
     colors,
     gender,
@@ -307,13 +289,10 @@ export function normalizeProductDoc(
     ? data.colors.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
     : inferred.colors;
 
-  const hasExplicitTryOn = typeof data.tryOnImage === 'string';
-  const tryOnImage = hasExplicitTryOn ? (data.tryOnImage as string) : inferred.tryOnImage;
-
-  const validTryOnTypes: TryOnType[] = ['upper', 'lower', 'full'];
-  const tryOnType = validTryOnTypes.includes(data.tryOnType as TryOnType)
-    ? (data.tryOnType as TryOnType)
-    : inferred.tryOnType;
+  const tryOnDelivery =
+    typeof data.tryOnDelivery === 'boolean'
+      ? data.tryOnDelivery
+      : inferred.tryOnDelivery;
 
   return {
     id: typeof data.id === 'string' && data.id.trim() ? data.id : docId,
@@ -351,8 +330,7 @@ export function normalizeProductDoc(
       typeof data.fabric === 'string' && data.fabric.trim() ? data.fabric : inferred.fabric,
     rating,
     reviewCount,
-    tryOnImage,
-    tryOnType,
+    tryOnDelivery,
     isTrending: Boolean(data.isTrending),
     createdAt: data.createdAt as Timestamp | Date | string | undefined,
     updatedAt: data.updatedAt as Timestamp | Date | string | undefined,
@@ -477,17 +455,22 @@ export function buildWhatsAppOrderUrl(params: {
   address: string;
   city: string;
   sellerShopName: string;
-  items: Pick<OrderItem, 'title' | 'qty' | 'lineTotal' | 'selectedSize' | 'selectedColor'>[];
+  items: Pick<
+    OrderItem,
+    'title' | 'qty' | 'lineTotal' | 'selectedSize' | 'selectedColor' | 'tryOnOnDelivery'
+  >[];
   total: number;
   commissionRate?: number;
   commissionAmount?: number;
 }): string {
   const intl = toIntlWhatsapp(params.whatsappNumber || DEFAULT_WHATSAPP);
+  const hasTryOnDelivery = params.items.some((item) => Boolean(item.tryOnOnDelivery));
   const itemLines = params.items
     .map((item, idx) => {
       const variant = [item.selectedSize, item.selectedColor].filter(Boolean).join('/');
       const variantLabel = variant ? ` (${variant})` : '';
-      return `${idx + 1}. ${item.title}${variantLabel} x${item.qty} — ${formatPKR(item.lineTotal)}`;
+      const deliveryTag = item.tryOnOnDelivery ? ' [Try on Delivery Time]' : '';
+      return `${idx + 1}. ${item.title}${variantLabel}${deliveryTag} x${item.qty} — ${formatPKR(item.lineTotal)}`;
     })
     .join('\n');
 
@@ -501,6 +484,10 @@ export function buildWhatsAppOrderUrl(params: {
     '',
     `Order Total: ${formatPKR(params.total)}`,
   ];
+
+  if (hasTryOnDelivery) {
+    lines.push('*Delivery Option:* Try on Delivery Time requested at doorstep');
+  }
 
   if (params.commissionAmount && params.commissionAmount > 0 && params.commissionRate !== undefined) {
     lines.push(

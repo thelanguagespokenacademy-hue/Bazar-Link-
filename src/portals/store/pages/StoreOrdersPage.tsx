@@ -98,6 +98,10 @@ export function StoreOrdersPage({
   const currentStepIdx = selectedOrder
     ? TIMELINE_STEPS.findIndex((s) => s.key === selectedOrder.status)
     : -1;
+  const selectedHasTryOn = selectedOrder
+    ? Boolean(selectedOrder.tryOnDelivery) ||
+      selectedOrder.items.some((item) => Boolean(item.tryOnOnDelivery))
+    : false;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -115,6 +119,8 @@ export function StoreOrdersPage({
         <div className="lg:col-span-5 flex lg:flex-col gap-3 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
           {orders.map((order) => {
             const active = selectedOrder?.id === order.id;
+            const orderHasTryOn =
+              Boolean(order.tryOnDelivery) || order.items.some((i) => Boolean(i.tryOnOnDelivery));
             return (
               <button
                 key={order.id}
@@ -143,6 +149,12 @@ export function StoreOrdersPage({
                 <p className="font-semibold text-sm text-zinc-900 dark:text-white truncate">
                   {order.sellerShopName}
                 </p>
+                {orderHasTryOn && (
+                  <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
+                    <Truck className="w-3 h-3 shrink-0" />
+                    <span>Try on Delivery Time</span>
+                  </span>
+                )}
                 <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 mt-1.5">
                   <span>
                     {order.items.length} {order.items.length === 1 ? 'item' : 'items'} ·{' '}
@@ -171,6 +183,12 @@ export function StoreOrdersPage({
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                   {selectedOrder.address}, {selectedOrder.city} · {selectedOrder.paymentMethod}
                 </p>
+                {selectedHasTryOn && (
+                  <span className="inline-flex items-center gap-1 mt-2 px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold">
+                    <Truck className="w-3.5 h-3.5 shrink-0" />
+                    <span>Try on Delivery Time</span>
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -255,10 +273,18 @@ export function StoreOrdersPage({
                 Items
               </p>
               {selectedOrder.items.map((item, idx) => (
-                <div key={idx} className="flex justify-between gap-3 text-xs sm:text-sm">
-                  <span className="text-zinc-800 dark:text-zinc-200">
-                    {item.title} × {item.qty}
-                  </span>
+                <div key={idx} className="flex items-center justify-between gap-3 text-xs sm:text-sm">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="text-zinc-800 dark:text-zinc-200">
+                      {item.title} × {item.qty}
+                    </span>
+                    {item.tryOnOnDelivery && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
+                        <Truck className="w-3 h-3 shrink-0" />
+                        <span>Try on Delivery Time</span>
+                      </span>
+                    )}
+                  </div>
                   <span className="font-semibold text-zinc-900 dark:text-white tabular-nums shrink-0">
                     {formatPKR(item.lineTotal)}
                   </span>

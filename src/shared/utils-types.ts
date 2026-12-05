@@ -16,4 +16,5 @@ export interface OrderItem {
   lineTotal: number;
   selectedSize?: string;
   selectedColor?: string;
+  tryOnOnDelivery?: boolean;
 }

@@ -1,13 +1,13 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Camera,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Heart,
   MapPin,
   Minus,
+  Play,
   Plus,
   Ruler,
   ShoppingCart,
@@ -30,16 +30,27 @@ interface StoreProductDetailProps {
   onBack: () => void;
   onSelectSeller: (sellerId: string) => void;
   onOpenProduct: (product: ProductDoc) => void;
-  onTryOn: (product: ProductDoc) => void;
-  onAddToCart: (product: ProductDoc, quantity: number, size?: string, color?: string) => void;
-  onBuyNow: (product: ProductDoc, quantity: number, size?: string, color?: string) => void;
+  onAddToCart: (
+    product: ProductDoc,
+    quantity: number,
+    size?: string,
+    color?: string,
+    tryOnOnDelivery?: boolean,
+  ) => void;
+  onBuyNow: (
+    product: ProductDoc,
+    quantity: number,
+    size?: string,
+    color?: string,
+    tryOnOnDelivery?: boolean,
+  ) => void;
 }
 
 const DEFAULT_REVIEWS: Omit<ProductReview, 'id' | 'productId'>[] = [
   {
     authorName: 'Hamza Tariq',
     rating: 5,
-    comment: 'Fabric weight & stitching are top-notch. Virtual Try-On helped me pick the exact fit.',
+    comment: 'Fabric weight & stitching are top-notch. Try on Delivery Time at my doorstep helped me pick the exact fit.',
     sizeFit: 'True to Size',
     createdAt: '2 days ago',
   },
@@ -58,7 +69,6 @@ export function StoreProductDetail({
   onBack,
   onSelectSeller,
   onOpenProduct,
-  onTryOn,
   onAddToCart,
   onBuyNow,
 }: StoreProductDetailProps) {
@@ -97,7 +107,7 @@ export function StoreProductDetail({
   const maxQty = Math.max(1, product.stock);
   const discount = product.discount ?? 0;
   const finalPrice = getDiscountedPrice(product.price, discount);
-  const hasTryOn = Boolean(product.tryOnImage && product.tryOnImage.trim().length > 0);
+  const hasTryOnDelivery = Boolean(product.tryOnDelivery);
 
   const productReviews = useMemo(() => {
     const custom = reviewsByProduct[product.id] || [];
@@ -172,25 +182,39 @@ export function StoreProductDetail({
               onClick={() => setZoomActive((z) => !z)}
               className="relative rounded-2xl overflow-hidden border border-stone-200/80 dark:border-zinc-800 bg-[#F1F2EE] dark:bg-zinc-800 aspect-[4/4] sm:aspect-[4/3] cursor-zoom-in"
             >
-              <div
-                className="w-full h-full transition-transform duration-200"
-                style={
-                  zoomActive
-                    ? {
-                        transform: 'scale(1.85)',
-                        transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-                      }
-                    : undefined
-                }
-              >
-                <ProductImage
-                  src={images[safeIdx] || ''}
-                  alt={product.title}
-                  category={product.categoryName}
-                  priority
-                  className="w-full h-full object-cover"
+              {/\.(mp4|webm)(\?|$)/i.test(images[safeIdx] || '') ? (
+                <video
+                  src={images[safeIdx]}
+                  poster={images[0] && !/\.(mp4|webm)(\?|$)/i.test(images[0]) ? images[0] : undefined}
+                  controls
+                  playsInline
+                  autoPlay
+                  muted
+                  loop
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full h-full object-contain bg-black"
                 />
-              </div>
+              ) : (
+                <div
+                  className="w-full h-full transition-transform duration-200"
+                  style={
+                    zoomActive
+                      ? {
+                          transform: 'scale(1.85)',
+                          transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                        }
+                      : undefined
+                  }
+                >
+                  <ProductImage
+                    src={images[safeIdx] || ''}
+                    alt={product.title}
+                    category={product.categoryName}
+                    priority
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
 
               {discount > 0 && !outOfStock && (
                 <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-emerald-700 text-white text-xs font-bold tabular-nums">
@@ -203,17 +227,19 @@ export function StoreProductDetail({
                 </span>
               )}
 
-              <button
-                type="button"
-                aria-label="Toggle zoom"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setZoomActive((z) => !z);
-                }}
-                className="absolute top-3 right-3 w-10 h-10 rounded-full bg-black/45 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-xs cursor-pointer"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
+              {!/\.(mp4|webm)(\?|$)/i.test(images[safeIdx] || '') && (
+                <button
+                  type="button"
+                  aria-label="Toggle zoom"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setZoomActive((z) => !z);
+                  }}
+                  className="absolute top-3 right-3 w-10 h-10 rounded-full bg-black/45 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-xs cursor-pointer"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+              )}
 
               {images.length > 1 && (
                 <>
@@ -248,26 +274,34 @@ export function StoreProductDetail({
 
             {images.length > 1 && (
               <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                {images.map((src, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActiveImgIdx(idx)}
-                    aria-label={`View image ${idx + 1}`}
-                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${
-                      idx === safeIdx
-                        ? 'border-emerald-700 opacity-100'
-                        : 'border-stone-200 dark:border-zinc-700 opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    <ProductImage
-                      src={src}
-                      alt={`${product.title} view ${idx + 1}`}
-                      category={product.categoryName}
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-                ))}
+                {images.map((src, idx) => {
+                  const isVid = /\.(mp4|webm)(\?|$)/i.test(src);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveImgIdx(idx)}
+                      aria-label={isVid ? `Play product video ${idx + 1}` : `View image ${idx + 1}`}
+                      className={`relative w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${
+                        idx === safeIdx
+                          ? 'border-emerald-700 opacity-100'
+                          : 'border-stone-200 dark:border-zinc-700 opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <ProductImage
+                        src={src}
+                        alt={`${product.title} view ${idx + 1}`}
+                        category={product.categoryName}
+                        className="w-full h-full object-cover"
+                      />
+                      {isVid && (
+                        <span className="absolute inset-0 bg-black/40 flex items-center justify-center text-white">
+                          <Play className="w-4 h-4 fill-white" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -318,6 +352,12 @@ export function StoreProductDetail({
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white leading-tight [text-wrap:balance]">
                 {product.title}
               </h1>
+              {hasTryOnDelivery && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
+                  <Truck className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.tryOnDeliveryTag}</span>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex items-baseline gap-2.5">
@@ -474,40 +514,68 @@ export function StoreProductDetail({
                 </div>
               </div>
 
-              {hasTryOn && (
-                <button
-                  type="button"
-                  onClick={() => onTryOn(product)}
-                  className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] px-5 rounded-xl bg-zinc-950 dark:bg-zinc-800 hover:bg-emerald-900 dark:hover:bg-emerald-800 text-white text-sm font-bold cursor-pointer transition-colors shadow-sm"
-                >
-                  <Camera className="w-4 h-4 text-emerald-400" />
-                  {t.tryOnLive}
-                </button>
-              )}
+              <div className="flex flex-col gap-2.5">
+                {hasTryOnDelivery && (
+                  <button
+                    type="button"
+                    disabled={outOfStock}
+                    onClick={() =>
+                      onAddToCart(
+                        product,
+                        qty,
+                        selectedSize || undefined,
+                        selectedColor || undefined,
+                        true,
+                      )
+                    }
+                    className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] px-5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-700 hover:text-white border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 disabled:opacity-50 text-sm font-bold cursor-pointer disabled:cursor-not-allowed transition-colors shadow-xs"
+                  >
+                    <Truck className="w-4 h-4 shrink-0" />
+                    <span>{outOfStock ? 'Sold Out' : t.tryOnDeliveryCta}</span>
+                  </button>
+                )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
                   disabled={outOfStock}
                   onClick={() =>
-                    onAddToCart(product, qty, selectedSize || undefined, selectedColor || undefined)
+                    onAddToCart(
+                      product,
+                      qty,
+                      selectedSize || undefined,
+                      selectedColor || undefined,
+                      false,
+                    )
                   }
-                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl border border-zinc-900 dark:border-zinc-600 text-zinc-900 dark:text-white hover:bg-stone-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl border border-zinc-900 dark:border-zinc-600 text-zinc-900 dark:text-white hover:bg-stone-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
                   <ShoppingCart className="w-4 h-4" />
                   {t.addToCart}
                 </button>
+
                 <button
                   type="button"
                   disabled={outOfStock}
                   onClick={() =>
-                    onBuyNow(product, qty, selectedSize || undefined, selectedColor || undefined)
+                    onBuyNow(
+                      product,
+                      qty,
+                      selectedSize || undefined,
+                      selectedColor || undefined,
+                      hasTryOnDelivery,
+                    )
                   }
-                  className="min-h-[48px] px-5 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:bg-stone-300 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  className="w-full min-h-[48px] px-5 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:bg-stone-300 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
                   {outOfStock ? 'Sold Out' : t.buyNow}
                 </button>
               </div>
+              {hasTryOnDelivery && (
+                <p className="text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.tryOnDeliveryNote}</span>
+                </p>
+              )}
             </div>
 
             {/* Delivery Info Card */}
@@ -657,8 +725,8 @@ export function StoreProductDetail({
                 key={rel.id}
                 product={rel}
                 onOpen={() => onOpenProduct(rel)}
-                onTryOn={() => onTryOn(rel)}
-                onAdd={() => onAddToCart(rel, 1)}
+                onTryOnDelivery={() => onAddToCart(rel, 1, undefined, undefined, true)}
+                onAdd={() => onAddToCart(rel, 1, undefined, undefined, false)}
               />
             ))}
           </div>

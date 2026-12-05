@@ -1,24 +1,33 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Camera, ShoppingCart, Star, X } from 'lucide-react';
+import { ArrowRight, ShoppingCart, Star, Truck, X } from 'lucide-react';
 import type { ProductDoc } from '../../../shared/types';
 import { formatPKR, getColorHex, getDiscountedPrice } from '../../../shared/utils';
 import { ProductImage } from '../../../shared/components/ProductImage';
+import { useStoreState } from '../../../store/useStoreState';
+import { STORE_STRINGS } from '../../../shared/i18n/storeStrings';
 
 interface StoreQuickViewModalProps {
   product: ProductDoc | null;
   onClose: () => void;
   onOpenFull: (product: ProductDoc) => void;
-  onTryOn: (product: ProductDoc) => void;
-  onAddToCart: (product: ProductDoc, size?: string, color?: string) => void;
+  onAddToCart: (
+    product: ProductDoc,
+    size?: string,
+    color?: string,
+    tryOnOnDelivery?: boolean,
+  ) => void;
 }
 
 export function StoreQuickViewModal({
   product,
   onClose,
   onOpenFull,
-  onTryOn,
   onAddToCart,
 }: StoreQuickViewModalProps) {
+  const { lang } = useStoreState();
+  const tHome = STORE_STRINGS[lang].home;
+  const tPdp = STORE_STRINGS[lang].pdp;
+
   const sizes = product?.sizes ?? [];
   const colors = product?.colors ?? [];
   const [selectedSize, setSelectedSize] = useState(sizes[0] || '');
@@ -37,7 +46,7 @@ export function StoreQuickViewModal({
   const discount = product.discount ?? 0;
   const finalPrice = getDiscountedPrice(product.price, discount);
   const firstImg = Array.isArray(product.images) ? product.images[0] || '' : '';
-  const hasTryOn = Boolean(product.tryOnImage && product.tryOnImage.trim().length > 0);
+  const hasTryOnDelivery = Boolean(product.tryOnDelivery);
 
   return (
     <div
@@ -55,6 +64,12 @@ export function StoreQuickViewModal({
             <h3 className="font-display text-lg sm:text-xl font-bold text-zinc-900 dark:text-white mt-0.5">
               {product.title}
             </h3>
+            {hasTryOnDelivery && (
+              <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold">
+                <Truck className="w-3.5 h-3.5 shrink-0" />
+                <span>{tHome.tryOnDeliveryBadge}</span>
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -153,33 +168,42 @@ export function StoreQuickViewModal({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-              {hasTryOn && (
+            <div className="flex flex-col gap-2.5 pt-2">
+              {hasTryOnDelivery && (
                 <button
                   type="button"
+                  disabled={outOfStock}
                   onClick={() => {
+                    onAddToCart(
+                      product,
+                      selectedSize || undefined,
+                      selectedColor || undefined,
+                      true,
+                    );
                     onClose();
-                    onTryOn(product);
                   }}
-                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-700 hover:text-white border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 disabled:opacity-50 text-xs font-bold cursor-pointer transition-colors"
                 >
-                  <Camera className="w-4 h-4 text-emerald-400" />
-                  Try On Live
+                  <Truck className="w-4 h-4 shrink-0" />
+                  <span>{outOfStock ? tHome.soldOut : tPdp.tryOnDeliveryCta}</span>
                 </button>
               )}
               <button
                 type="button"
                 disabled={outOfStock}
                 onClick={() => {
-                  onAddToCart(product, selectedSize || undefined, selectedColor || undefined);
+                  onAddToCart(
+                    product,
+                    selectedSize || undefined,
+                    selectedColor || undefined,
+                    false,
+                  );
                   onClose();
                 }}
-                className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:bg-stone-300 text-white text-xs font-semibold cursor-pointer transition-colors ${
-                  !hasTryOn ? 'sm:col-span-2' : ''
-                }`}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:bg-stone-300 text-white text-xs font-semibold cursor-pointer transition-colors"
               >
-                <ShoppingCart className="w-4 h-4" />
-                {outOfStock ? 'Sold Out' : 'Add to Cart'}
+                <ShoppingCart className="w-4 h-4 shrink-0" />
+                <span>{outOfStock ? tHome.soldOut : tPdp.addToCart}</span>
               </button>
             </div>
 

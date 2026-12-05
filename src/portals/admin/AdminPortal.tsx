@@ -107,6 +107,10 @@ export function AdminPortal({
   useEffect(() => {
     if (!isAuthorizedAdmin) return;
 
+    void seedMarketplaceDefaults().catch((err) => {
+      console.warn('Background catalog default sync skipped:', err);
+    });
+
     const unsubSellers = onSnapshot(
       collection(db, 'sellers'),
       (snap) => setSellers(snap.docs.map((d) => normalizeSellerDoc(d.id, d.data() as Record<string, unknown>))),

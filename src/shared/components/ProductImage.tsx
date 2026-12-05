@@ -51,6 +51,22 @@ export function ProductImage({
     );
   }
 
+  const isVideo = /\.(mp4|webm)(\?|$)/i.test(src);
+
+  if (isVideo) {
+    return (
+      <video
+        src={src}
+        muted
+        playsInline
+        autoPlay
+        loop
+        onError={() => setFailed(true)}
+        className={className}
+      />
+    );
+  }
+
   return (
     <img
       src={src}

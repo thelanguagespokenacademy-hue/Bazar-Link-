@@ -1,5 +1,5 @@
 import { FormEvent, useMemo, useState } from 'react';
-import { Edit3, Plus, Search, Trash2, X } from 'lucide-react';
+import { Edit3, Plus, Search, Trash2, Truck, X } from 'lucide-react';
 import {
   deleteDoc,
   doc,
@@ -19,12 +19,11 @@ import {
   type ProductDoc,
   type ProductStatus,
   type SellerProfile,
-  type TryOnType,
 } from '../../../shared/types';
 import { formatFirestoreActionError, formatPKR, generateSafeId } from '../../../shared/utils';
 import { ProductImage } from '../../../shared/components/ProductImage';
 import { MultiImageInput } from '../../../shared/components/MultiImageInput';
-import { TryOnImageInput } from '../../../shared/components/TryOnImageInput';
+import { TryOnDeliveryToggle } from '../../../shared/components/TryOnDeliveryToggle';
 
 interface SellerProductsPageProps {
   seller: SellerProfile;
@@ -66,8 +65,7 @@ export function SellerProductsPage({
   const [fabric, setFabric] = useState('');
   const [sizes, setSizes] = useState<string[]>(['S', 'M', 'L', 'XL']);
   const [colorsText, setColorsText] = useState('');
-  const [tryOnImage, setTryOnImage] = useState('');
-  const [tryOnType, setTryOnType] = useState<TryOnType>('upper');
+  const [tryOnDelivery, setTryOnDelivery] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const filtered = useMemo(() => {
@@ -83,9 +81,13 @@ export function SellerProductsPage({
   }, [products, search, statusFilter]);
 
   function openAddModal() {
+    const defaultCat = categories[0];
+    const isClothingCat =
+      (defaultCat?.name || '').toLowerCase().includes('cloth') ||
+      defaultCat?.id === 'cat-cloths';
     setEditing(null);
     setTitle('');
-    setCategoryId(categories[0]?.id || 'cat-mobiles');
+    setCategoryId(defaultCat?.id || 'cat-mobiles');
     setPrice('');
     setDiscount('0');
     setStock('10');
@@ -98,8 +100,7 @@ export function SellerProductsPage({
     setFabric('');
     setSizes(['S', 'M', 'L', 'XL']);
     setColorsText('');
-    setTryOnImage('');
-    setTryOnType('upper');
+    setTryOnDelivery(isClothingCat);
     setModalOpen(true);
   }
 
@@ -122,8 +123,7 @@ export function SellerProductsPage({
     setFabric(product.fabric || '');
     setSizes(Array.isArray(product.sizes) ? product.sizes : []);
     setColorsText(Array.isArray(product.colors) ? product.colors.join(', ') : '');
-    setTryOnImage(product.tryOnImage || '');
-    setTryOnType(product.tryOnType || 'upper');
+    setTryOnDelivery(Boolean(product.tryOnDelivery));
     setModalOpen(true);
   }
 
@@ -163,15 +163,12 @@ export function SellerProductsPage({
         gender,
         ageGroup,
         subCategory: subCategory.trim().slice(0, 80),
+        tryOnDelivery: Boolean(tryOnDelivery),
       };
       if (brand.trim()) fashionFields.brand = brand.trim().slice(0, 80);
       if (fabric.trim()) fashionFields.fabric = fabric.trim().slice(0, 80);
       if (sizes.length > 0) fashionFields.sizes = sizes.slice(0, 16);
       if (parsedColors.length > 0) fashionFields.colors = parsedColors;
-      if (tryOnImage.trim()) {
-        fashionFields.tryOnImage = tryOnImage.trim();
-        fashionFields.tryOnType = tryOnType;
-      }
 
       if (editing) {
         // Seller edits always re-enter Admin moderation queue per security rules
@@ -320,6 +317,12 @@ export function SellerProductsPage({
                         </div>
                         <div>
                           <p className="font-medium text-slate-900">{product.title}</p>
+                          {product.tryOnDelivery && (
+                            <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
+                              <Truck className="w-3 h-3 shrink-0" />
+                              <span>Try on Delivery Time</span>
+                            </span>
+                          )}
                           {product.status === 'rejected' && product.rejectReason && (
                             <p className="text-xs text-red-600 mt-0.5">
                               Reason: {product.rejectReason}
@@ -420,7 +423,17 @@ export function SellerProductsPage({
                   <label className="block text-xs font-medium text-slate-600 mb-1">Category</label>
                   <select
                     value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setCategoryId(nextId);
+                      if (!editing) {
+                        const chosen = categories.find((c) => c.id === nextId);
+                        const isClothingCat =
+                          (chosen?.name || '').toLowerCase().includes('cloth') ||
+                          nextId === 'cat-cloths';
+                        setTryOnDelivery(isClothingCat);
+                      }
+                    }}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-sky-500"
                   >
                     {categories.map((c) => (
@@ -562,14 +575,7 @@ export function SellerProductsPage({
                 onNotify={onNotify}
               />
 
-              <TryOnImageInput
-                value={tryOnImage}
-                tryOnType={tryOnType}
-                onChangeImage={setTryOnImage}
-                onChangeType={setTryOnType}
-                sellerId={seller.uid}
-                onNotify={onNotify}
-              />
+              <TryOnDeliveryToggle checked={tryOnDelivery} onChange={setTryOnDelivery} />
 
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">Description</label>

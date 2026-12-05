@@ -5,6 +5,7 @@ import {
   Eye,
   MessageCircle,
   Search,
+  Truck,
   X,
 } from 'lucide-react';
 import {
@@ -320,6 +321,9 @@ export function AdminOrdersPage({
                 filtered.map((order) => {
                   const needsSettlement = !order.commissionSettled && order.status === 'Delivered';
                   const isUncomputed = order.commissionAmount === 0 && order.sellerEarning === 0;
+                  const hasTryOnDelivery =
+                    Boolean(order.tryOnDelivery) ||
+                    order.items.some((i) => Boolean(i.tryOnOnDelivery));
                   return (
                     <tr key={order.id} className="hover:bg-zinc-800/40 transition-colors">
                       <td className="py-3.5 px-4">
@@ -331,6 +335,12 @@ export function AdminOrdersPage({
                         <p className="text-xs text-zinc-500">
                           {order.sellerShopName} · {order.city}
                         </p>
+                        {hasTryOnDelivery && (
+                          <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold">
+                            <Truck className="w-3 h-3 shrink-0" />
+                            <span>Try on Delivery Time</span>
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right tabular-nums font-medium text-white">
                         {formatPKR(order.total)}
@@ -485,6 +495,13 @@ export function AdminOrdersPage({
                 <p className="text-zinc-400">
                   {selectedOrder.address}, {selectedOrder.city}
                 </p>
+                {(Boolean(selectedOrder.tryOnDelivery) ||
+                  selectedOrder.items.some((i) => Boolean(i.tryOnOnDelivery))) && (
+                  <span className="inline-flex items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                    <Truck className="w-3.5 h-3.5 shrink-0" />
+                    <span>Try on Delivery Time Requested</span>
+                  </span>
+                )}
               </div>
 
               <div className="rounded-xl bg-zinc-950/70 border border-zinc-800 p-4">
@@ -493,11 +510,19 @@ export function AdminOrdersPage({
                 </p>
                 <div className="space-y-2">
                   {selectedOrder.items.map((item, idx) => (
-                    <div key={`${item.productId}-${idx}`} className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-200">
-                        {item.title} × {item.qty}
-                      </span>
-                      <span className="text-zinc-300 tabular-nums font-medium">
+                    <div key={`${item.productId}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span className="text-zinc-200">
+                          {item.title} × {item.qty}
+                        </span>
+                        {item.tryOnOnDelivery && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold">
+                            <Truck className="w-3 h-3 shrink-0" />
+                            <span>Try on Delivery Time</span>
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-zinc-300 tabular-nums font-medium shrink-0">
                         {formatPKR(item.lineTotal)}
                       </span>
                     </div>

@@ -35,10 +35,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'BazaarLink — Fashion & Virtual Try-On Store',
+          name: 'BazaarLink — Fashion & Try on Delivery Time Store',
           short_name: 'BazaarLink',
           description:
-            'Mobile-first fashion & local marketplace with live Virtual Try-On, Cash on Delivery & WhatsApp checkout.',
+            'Mobile-first fashion & local marketplace with Try on Delivery Time, Cash on Delivery & WhatsApp checkout.',
           theme_color: '#047857',
           background_color: '#F7F7F5',
           display: 'standalone',

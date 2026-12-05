@@ -92,6 +92,34 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCollection(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'subtitle', 'spineColor', 'spineTexture',
+          'coverImage', 'icon', 'filterRule', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'titleUr', 'subtitle', 'description',
+          'spineColor', 'spineAccentColor', 'spineTexture', 'spineWidth', 'spineHeight',
+          'coverImage', 'icon', 'filterRule', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+        && (!('titleUr' in data) || (data.titleUr is string && data.titleUr.size() <= 80))
+        && data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && data.spineColor is string && data.spineColor.size() >= 4 && data.spineColor.size() <= 24
+        && (!('spineAccentColor' in data) || (data.spineAccentColor is string && data.spineAccentColor.size() <= 24))
+        && data.spineTexture in ['linen', 'leather', 'denim', 'cotton', 'velvet', 'twill', 'foil']
+        && (!('spineWidth' in data) || (data.spineWidth in ['narrow', 'standard', 'wide']))
+        && (!('spineHeight' in data) || (data.spineHeight in ['short', 'medium', 'tall']))
+        && data.coverImage is string && data.coverImage.size() <= 600
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 40
+        && data.filterRule is map
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidProduct(data) {
       return data.keys().hasAll([
           'id', 'sellerId', 'sellerShopName', 'sellerCity', 'title',
@@ -104,7 +132,7 @@ service cloud.firestore {
           'categoryName', 'status', 'rejectReason',
           'discount', 'gender', 'ageGroup', 'subCategory', 'sizes', 'colors',
           'brand', 'fabric', 'rating', 'reviewCount', 'tryOnImage', 'tryOnType',
-          'isTrending', 'createdAt', 'updatedAt'
+          'tryOnDelivery', 'isTrending', 'collectionIds', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.sellerId)
@@ -131,7 +159,9 @@ service cloud.firestore {
         && (!('reviewCount' in data) || (data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 100000))
         && (!('tryOnImage' in data) || (data.tryOnImage is string && data.tryOnImage.size() <= 800000))
         && (!('tryOnType' in data) || (data.tryOnType in ['upper', 'lower', 'full']))
+        && (!('tryOnDelivery' in data) || (data.tryOnDelivery is bool))
         && (!('isTrending' in data) || (data.isTrending is bool))
+        && (!('collectionIds' in data) || (data.collectionIds is list && data.collectionIds.size() <= 24 && (data.collectionIds.size() == 0 || data.collectionIds[0] is string)))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -147,7 +177,7 @@ service cloud.firestore {
           'id', 'trackingCode', 'buyerId', 'buyerName', 'sellerId', 'sellerShopName',
           'items', 'total', 'commissionRate', 'commissionAmount', 'sellerEarning',
           'status', 'tracking', 'address', 'city', 'phone', 'paymentMethod',
-          'whatsappConfirmed', 'commissionSettled', 'createdAt', 'updatedAt'
+          'whatsappConfirmed', 'commissionSettled', 'tryOnDelivery', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.trackingCode)
@@ -168,6 +198,7 @@ service cloud.firestore {
         && data.paymentMethod in ['WhatsApp COD', 'Local Pickup']
         && data.whatsappConfirmed is bool
         && data.commissionSettled is bool
+        && (!('tryOnDelivery' in data) || (data.tryOnDelivery is bool))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -330,6 +361,25 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(categoryId);
     }
 
+    // Bookshelf Collections (Public read, Admin write)
+    match /collections/{collectionId} {
+      allow get: if isValidId(collectionId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(collectionId)
+        && isValidCollection(incoming())
+        && incoming().id == collectionId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(collectionId)
+        && isValidCollection(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(collectionId);
+    }
+
     // Products (Moderation flow: pending -> approved/rejected)
     match /products/{productId} {
       allow get: if isValidId(productId) && (
@@ -374,7 +424,7 @@ service cloud.firestore {
               'categoryId', 'categoryName', 'status', 'rejectReason',
               'discount', 'gender', 'ageGroup', 'subCategory', 'sizes',
               'colors', 'brand', 'fabric', 'tryOnImage', 'tryOnType',
-              'updatedAt'
+              'tryOnDelivery', 'updatedAt'
             ])
           )
         );

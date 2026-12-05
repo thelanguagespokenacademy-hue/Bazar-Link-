@@ -128,6 +128,9 @@ export function SellerOrdersPage({ orders, shopName, onNotify }: SellerOrdersPag
           filtered.map((order) => {
             const nextStage = NEXT_STAGE[order.status];
             const availableTransitions = SELLER_ALLOWED_TRANSITIONS[order.status] || [];
+            const hasTryOnDelivery =
+              Boolean(order.tryOnDelivery) ||
+              order.items.some((i) => Boolean(i.tryOnOnDelivery));
 
             return (
               <div
@@ -147,6 +150,12 @@ export function SellerOrdersPage({ orders, shopName, onNotify }: SellerOrdersPag
                     >
                       {order.whatsappConfirmed ? 'WhatsApp Verified' : 'Awaiting WA Verification'}
                     </span>
+                    {hasTryOnDelivery && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
+                        <Truck className="w-3 h-3 shrink-0" />
+                        <span>Try on Delivery Time</span>
+                      </span>
+                    )}
                   </div>
                   <p className="font-semibold text-slate-900">
                     {order.buyerName} · {order.city} ({order.items.length}{' '}
@@ -259,16 +268,31 @@ export function SellerOrdersPage({ orders, shopName, onNotify }: SellerOrdersPag
               <p className="text-slate-600">
                 {selectedOrder.address}, {selectedOrder.city}
               </p>
+              {(Boolean(selectedOrder.tryOnDelivery) ||
+                selectedOrder.items.some((i) => Boolean(i.tryOnOnDelivery))) && (
+                <span className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+                  <Truck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Try on Delivery Time Requested</span>
+                </span>
+              )}
             </div>
 
             <div className="rounded-xl border border-slate-200 p-4 space-y-2 text-sm">
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Items</p>
               {selectedOrder.items.map((item, idx) => (
-                <div key={idx} className="flex justify-between text-xs">
-                  <span className="text-slate-800">
-                    {item.title} × {item.qty}
-                  </span>
-                  <span className="tabular-nums font-medium text-slate-900">
+                <div key={idx} className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-slate-800">
+                      {item.title} × {item.qty}
+                    </span>
+                    {item.tryOnOnDelivery && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
+                        <Truck className="w-3 h-3 shrink-0" />
+                        <span>Try on Delivery Time</span>
+                      </span>
+                    )}
+                  </div>
+                  <span className="tabular-nums font-medium text-slate-900 shrink-0">
                     {formatPKR(item.lineTotal)}
                   </span>
                 </div>

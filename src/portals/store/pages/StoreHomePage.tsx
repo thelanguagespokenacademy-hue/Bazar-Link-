@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
-  Camera,
   ChevronLeft,
   ChevronRight,
   Headphones,
@@ -15,6 +14,7 @@ import {
   Store,
   Tag,
   TrendingUp,
+  Truck,
 } from 'lucide-react';
 import {
   DEFAULT_GLOBAL_SETTINGS,
@@ -41,9 +41,9 @@ interface StoreHomePageProps {
   onSelectSeller: (sellerId: string) => void;
   onOpenProduct: (product: ProductDoc) => void;
   onQuickView: (product: ProductDoc) => void;
-  onTryOn: (product: ProductDoc) => void;
+  onTryOnDelivery: (product: ProductDoc) => void;
   onAddToCart: (product: ProductDoc) => void;
-  onExploreCatalog: (preset?: 'sale' | 'trending' | 'newest') => void;
+  onExploreCatalog: (preset?: 'sale' | 'trending' | 'newest' | 'tryon_delivery') => void;
   onOpenProfile: () => void;
 }
 
@@ -81,7 +81,7 @@ export function StoreHomePage({
   onSelectSeller,
   onOpenProduct,
   onQuickView,
-  onTryOn,
+  onTryOnDelivery,
   onAddToCart,
   onExploreCatalog,
   onOpenProfile,
@@ -104,8 +104,8 @@ export function StoreHomePage({
   const safeSlide = slideIdx % activeBanners.length;
   const currentBanner = activeBanners[safeSlide];
 
-  const firstTryOnProduct = useMemo(
-    () => products.find((p) => Boolean(p.tryOnImage && p.tryOnImage.trim().length > 0)) || null,
+  const hasTryOnDeliveryCatalog = useMemo(
+    () => products.some((p) => Boolean(p.tryOnDelivery)),
     [products],
   );
 
@@ -188,14 +188,14 @@ export function StoreHomePage({
               {currentBanner.subtitle}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              {firstTryOnProduct ? (
+              {hasTryOnDeliveryCatalog ? (
                 <button
                   type="button"
-                  onClick={() => onTryOn(firstTryOnProduct)}
+                  onClick={() => onExploreCatalog('tryon_delivery')}
                   className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-bold cursor-pointer transition-colors shadow-sm"
                 >
-                  <Camera className="w-4 h-4" />
-                  <span>Virtual Try-On Studio</span>
+                  <Truck className="w-4 h-4" />
+                  <span>{t.tryOnCta}</span>
                 </button>
               ) : (
                 <button
@@ -340,7 +340,7 @@ export function StoreHomePage({
                 product={product}
                 onOpen={() => onOpenProduct(product)}
                 onQuickView={() => onQuickView(product)}
-                onTryOn={() => onTryOn(product)}
+                onTryOnDelivery={() => onTryOnDelivery(product)}
                 onAdd={() => onAddToCart(product)}
               />
             ))}
@@ -415,7 +415,7 @@ export function StoreHomePage({
                 product={product}
                 onOpen={() => onOpenProduct(product)}
                 onQuickView={() => onQuickView(product)}
-                onTryOn={() => onTryOn(product)}
+                onTryOnDelivery={() => onTryOnDelivery(product)}
                 onAdd={() => onAddToCart(product)}
               />
             ))}
@@ -446,7 +446,7 @@ export function StoreHomePage({
                 product={product}
                 onOpen={() => onOpenProduct(product)}
                 onQuickView={() => onQuickView(product)}
-                onTryOn={() => onTryOn(product)}
+                onTryOnDelivery={() => onTryOnDelivery(product)}
                 onAdd={() => onAddToCart(product)}
               />
             ))}
@@ -477,7 +477,7 @@ export function StoreHomePage({
                 product={product}
                 onOpen={() => onOpenProduct(product)}
                 onQuickView={() => onQuickView(product)}
-                onTryOn={() => onTryOn(product)}
+                onTryOnDelivery={() => onTryOnDelivery(product)}
                 onAdd={() => onAddToCart(product)}
               />
             ))}

@@ -52,7 +52,7 @@
     },
     "Product": {
       "title": "Product",
-      "description": "Seller product listing requiring admin approval, with optional fashion and Virtual Try-On fields",
+      "description": "Seller product listing requiring admin approval, with optional fashion and Try on Delivery Time fields",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -80,15 +80,41 @@
         "reviewCount": { "type": "number" },
         "tryOnImage": { "type": "string", "maxLength": 800000 },
         "tryOnType": { "type": "string", "enum": ["upper", "lower", "full"] },
+        "tryOnDelivery": { "type": "boolean" },
         "isTrending": { "type": "boolean" },
+        "collectionIds": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "sellerId", "sellerShopName", "sellerCity", "title", "description", "price", "stock", "images", "categoryId", "categoryName", "status", "rejectReason", "createdAt", "updatedAt"]
     },
+    "BookCollection": {
+      "title": "BookCollection",
+      "description": "Interactive Bookshelf catalog collection spine, cover art, styling metadata, and product filter rule",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "titleUr": { "type": "string", "maxLength": 80 },
+        "subtitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "spineColor": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "spineAccentColor": { "type": "string", "maxLength": 24 },
+        "spineTexture": { "type": "string", "enum": ["linen", "leather", "denim", "cotton", "velvet", "twill", "foil"] },
+        "spineWidth": { "type": "string", "enum": ["narrow", "standard", "wide"] },
+        "spineHeight": { "type": "string", "enum": ["short", "medium", "tall"] },
+        "coverImage": { "type": "string", "maxLength": 600 },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "filterRule": { "type": "object" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "subtitle", "spineColor", "spineTexture", "coverImage", "icon", "filterRule", "sortOrder", "createdAt", "updatedAt"]
+    },
     "Order": {
       "title": "Order",
-      "description": "Marketplace order with WhatsApp confirmation, commission breakdown, and tracking timeline",
+      "description": "Marketplace order with WhatsApp confirmation, commission breakdown, Try on Delivery Time flag, and tracking timeline",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -110,6 +136,7 @@
         "paymentMethod": { "type": "string", "enum": ["WhatsApp COD", "Local Pickup"] },
         "whatsappConfirmed": { "type": "boolean" },
         "commissionSettled": { "type": "boolean" },
+        "tryOnDelivery": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -178,6 +205,10 @@
     "/categories/{categoryId}": {
       "schema": { "$ref": "#/entities/Category" },
       "description": "Marketplace categories (Mobiles, Cloths, Airbuds, etc.)"
+    },
+    "/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/BookCollection" },
+      "description": "Bookshelf Catalog volumes displayed as interactive vertical book spines"
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },

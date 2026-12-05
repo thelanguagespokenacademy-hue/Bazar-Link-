@@ -99,7 +99,7 @@ export const useStoreState = create<StoreState>()(
       },
     }),
     {
-      name: 'bazaarlink_fashion_store_v2',
+      name: 'bazaarlink_fashion_store_v3',
       partialize: (state) => ({
         theme: state.theme,
         lang: state.lang,

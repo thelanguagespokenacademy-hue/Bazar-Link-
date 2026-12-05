@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Camera,
+  AlertTriangle,
   Clock,
   RotateCcw,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Truck,
   X,
 } from 'lucide-react';
 import {
@@ -48,6 +49,8 @@ export interface CatalogFiltersState {
 }
 
 interface StoreCatalogPageProps {
+  loading?: boolean;
+  error?: string | null;
   categories: CategoryDoc[];
   products: ProductDoc[];
   sellers: SellerProfile[];
@@ -56,13 +59,14 @@ interface StoreCatalogPageProps {
   initialGender?: FashionGender | 'all';
   initialMinDiscount?: number;
   initialSort?: SortOption;
+  initialTryOnOnly?: boolean;
   searchQuery: string;
   onChangeCategory: (id: string) => void;
   onChangeSeller: (id: string) => void;
   onChangeSearch: (q: string) => void;
   onOpenProduct: (product: ProductDoc) => void;
   onQuickView: (product: ProductDoc) => void;
-  onTryOn: (product: ProductDoc) => void;
+  onTryOnDelivery: (product: ProductDoc) => void;
   onAddToCart: (product: ProductDoc) => void;
 }
 
@@ -75,6 +79,7 @@ const AGE_GROUP_LABELS: Record<FashionAgeGroup, string> = {
 };
 
 const MAX_SLIDER_PRICE = 200000;
+const PAGE_SIZE = 12;
 
 function readUrlParam(key: string): string {
   try {
@@ -85,6 +90,8 @@ function readUrlParam(key: string): string {
 }
 
 export function StoreCatalogPage({
+  loading = false,
+  error = null,
   categories,
   products,
   sellers,
@@ -93,13 +100,14 @@ export function StoreCatalogPage({
   initialGender = 'all',
   initialMinDiscount = 0,
   initialSort = 'relevance',
+  initialTryOnOnly = false,
   searchQuery,
   onChangeCategory,
   onChangeSeller,
   onChangeSearch,
   onOpenProduct,
   onQuickView,
-  onTryOn,
+  onTryOnDelivery,
   onAddToCart,
 }: StoreCatalogPageProps) {
   const {
@@ -136,15 +144,24 @@ export function StoreCatalogPage({
     return Number.isFinite(u) && u > 0 ? u : MAX_SLIDER_PRICE;
   });
   const [inStockOnly, setInStockOnly] = useState(() => readUrlParam('stock') === '1');
-  const [tryOnOnly, setTryOnOnly] = useState(() => readUrlParam('tryon') === '1');
+  const [tryOnOnly, setTryOnOnly] = useState(
+    () => readUrlParam('tryon') === '1' || initialTryOnOnly,
+  );
   const [profileMatchActive, setProfileMatchActive] = useState(
     () => buyerPreferences.autoFilterEnabled,
   );
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
 
-  // Apply incoming navigation presets (from Home Gender chips / On Sale / Trending)
+  // Reset pagination when filters change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, selectedCategoryId, gender, ageGroup, selectedSize, sortBy]);
+
+  // Apply incoming navigation presets (from Home Gender chips / On Sale / Trending / Try on Delivery Time)
   useEffect(() => {
     if (initialGender && initialGender !== 'all') setGender(initialGender);
   }, [initialGender]);
@@ -156,6 +173,10 @@ export function StoreCatalogPage({
   useEffect(() => {
     if (initialSort) setSortBy(initialSort);
   }, [initialSort]);
+
+  useEffect(() => {
+    if (initialTryOnOnly) setTryOnOnly(true);
+  }, [initialTryOnOnly]);
 
   // URL Query Parameter Sync
   useEffect(() => {
@@ -287,7 +308,7 @@ export function StoreCatalogPage({
         const finalPrice = getDiscountedPrice(p.price, p.discount);
         if (maxPriceLimit < MAX_SLIDER_PRICE && finalPrice > maxPriceLimit) return null;
         if (inStockOnly && p.stock <= 0) return null;
-        if (tryOnOnly && (!p.tryOnImage || !p.tryOnImage.trim())) return null;
+        if (tryOnOnly && !p.tryOnDelivery) return null;
 
         const score = q
           ? fuzzyMatchScore(q, [
@@ -358,6 +379,27 @@ export function StoreCatalogPage({
     buyerPreferences,
   ]);
 
+  // Infinite scroll observer for large collections ("All Clothes")
+  useEffect(() => {
+    const node = loadMoreSentinelRef.current;
+    if (!node || visibleCount >= filteredProducts.length) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(filteredProducts.length, prev + PAGE_SIZE));
+        }
+      },
+      { rootMargin: '220px' },
+    );
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, [visibleCount, filteredProducts.length]);
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount],
+  );
+
   const activeChips = useMemo(() => {
     const chips: { key: string; label: string; onClear: () => void }[] = [];
     if (selectedCategoryId !== 'all') {
@@ -423,7 +465,7 @@ export function StoreCatalogPage({
       chips.push({ key: 'stock', label: t.inStockOnly, onClear: () => setInStockOnly(false) });
     }
     if (tryOnOnly) {
-      chips.push({ key: 'tryon', label: 'Virtual Try-On', onClear: () => setTryOnOnly(false) });
+      chips.push({ key: 'tryon', label: t.tryOnDeliveryOnly, onClear: () => setTryOnOnly(false) });
     }
     return chips;
   }, [
@@ -445,6 +487,7 @@ export function StoreCatalogPage({
     onChangeCategory,
     onChangeSeller,
     t.inStockOnly,
+    t.tryOnDeliveryOnly,
   ]);
 
   function resetAllFilters() {
@@ -476,11 +519,11 @@ export function StoreCatalogPage({
 
   const filterPanelContent = (
     <div className="space-y-5 text-sm">
-      {/* Virtual Try-On Ready Toggle */}
+      {/* Try on Delivery Time Filter Toggle */}
       <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900 cursor-pointer">
         <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-300">
-          <Camera className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-          Try-On Ready Only
+          <Truck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+          <span>{t.tryOnDeliveryOnly}</span>
         </span>
         <input
           type="checkbox"
@@ -759,7 +802,6 @@ export function StoreCatalogPage({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      {/* Header + Result Count + My Profile Match Toggle */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white tracking-tight">
@@ -785,7 +827,6 @@ export function StoreCatalogPage({
               {t.applyProfile}
             </button>
           )}
-
           {(activeChips.length > 0 || searchQuery.trim()) && (
             <button
               type="button"
@@ -806,8 +847,8 @@ export function StoreCatalogPage({
           onClick={() => onChangeCategory('all')}
           className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
             selectedCategoryId === 'all'
-              ? 'bg-emerald-700 text-white shadow-xs'
-              : 'bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-emerald-400'
+              ? 'bg-emerald-700 text-white font-bold shadow-xs'
+              : 'bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-emerald-500'
           }`}
         >
           {t.all}
@@ -819,8 +860,8 @@ export function StoreCatalogPage({
             onClick={() => onChangeCategory(cat.id)}
             className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
               selectedCategoryId === cat.id
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-emerald-400'
+                ? 'bg-emerald-700 text-white font-bold shadow-xs'
+                : 'bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-emerald-500'
             }`}
           >
             {cat.name}
@@ -828,8 +869,8 @@ export function StoreCatalogPage({
         ))}
       </div>
 
-      {/* Smart Search Bar with Live Suggestions + Recent Searches + Sort + Mobile Filter Button */}
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-stone-200 dark:border-zinc-800 p-3.5 sm:p-4 space-y-3">
+      {/* Filter, Search & Sort Bar */}
+      <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-2xl border border-stone-200 dark:border-zinc-800 p-3 sm:p-4 space-y-3 shadow-xs">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -971,16 +1012,40 @@ export function StoreCatalogPage({
         )}
       </div>
 
-      {/* Main Layout: Desktop Filter Sidebar + Responsive Product Grid */}
+      {/* Main Layout: Desktop Filter Sidebar + Responsive Product Grid (2 cols mobile, 4 cols desktop) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <aside className="hidden lg:block lg:col-span-3 bg-white dark:bg-zinc-900 rounded-2xl border border-stone-200 dark:border-zinc-800 p-5 sticky top-20">
           {filterPanelContent}
         </aside>
 
-        <div className="lg:col-span-9">
-          {filteredProducts.length === 0 ? (
+        <div className="lg:col-span-9 space-y-6">
+          {error ? (
+            <div className="bg-red-50 dark:bg-red-950/30 rounded-2xl border border-red-200 dark:border-red-900/60 p-10 text-center space-y-3">
+              <AlertTriangle className="w-8 h-8 text-red-500 mx-auto" />
+              <p className="font-display text-lg font-bold text-zinc-900 dark:text-white">
+                Unable to load catalog
+              </p>
+              <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300">{error}</p>
+            </div>
+          ) : loading ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="bg-white dark:bg-zinc-900 rounded-2xl border border-stone-200 dark:border-zinc-800 overflow-hidden animate-pulse"
+                >
+                  <div className="aspect-[4/5] bg-stone-200 dark:bg-zinc-800" />
+                  <div className="p-4 space-y-2.5">
+                    <div className="h-3 w-1/2 rounded bg-stone-200 dark:bg-zinc-800" />
+                    <div className="h-4 w-5/6 rounded bg-stone-200 dark:bg-zinc-800" />
+                    <div className="h-10 rounded-xl bg-stone-200 dark:bg-zinc-800" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredProducts.length === 0 ? (
             <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-stone-200 dark:border-zinc-800 p-12 text-center space-y-3">
-              <p className="font-display text-base font-bold text-zinc-900 dark:text-white">
+              <p className="font-display text-xl font-bold text-zinc-900 dark:text-white">
                 {t.noResultsTitle}
               </p>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">{t.noResultsSub}</p>
@@ -993,18 +1058,38 @@ export function StoreCatalogPage({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-5">
-              {filteredProducts.map((product) => (
-                <StoreProductCard
-                  key={product.id}
-                  product={product}
-                  onOpen={() => onOpenProduct(product)}
-                  onQuickView={() => onQuickView(product)}
-                  onTryOn={() => onTryOn(product)}
-                  onAdd={() => onAddToCart(product)}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                {visibleProducts.map((product) => (
+                  <StoreProductCard
+                    key={product.id}
+                    product={product}
+                    onOpen={() => onOpenProduct(product)}
+                    onQuickView={() => onQuickView(product)}
+                    onTryOnDelivery={() => onTryOnDelivery(product)}
+                    onAdd={() => onAddToCart(product)}
+                  />
+                ))}
+              </div>
+
+              {/* Infinite scroll / Load More trigger */}
+              {visibleCount < filteredProducts.length && (
+                <div
+                  ref={loadMoreSentinelRef}
+                  className="flex flex-col items-center justify-center pt-4 gap-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVisibleCount((prev) => Math.min(filteredProducts.length, prev + PAGE_SIZE))
+                    }
+                    className="min-h-[44px] px-6 rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-emerald-500 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 cursor-pointer transition-colors"
+                  >
+                    Load More ({filteredProducts.length - visibleCount} remaining)
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

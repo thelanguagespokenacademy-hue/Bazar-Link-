@@ -8,6 +8,7 @@ import {
   Search,
   Store,
   Trash2,
+  Truck,
   X,
   XCircle,
 } from 'lucide-react';
@@ -30,12 +31,11 @@ import {
   type ProductDoc,
   type ProductStatus,
   type SellerProfile,
-  type TryOnType,
 } from '../../../shared/types';
 import { formatFirestoreActionError, formatPKR, generateSafeId } from '../../../shared/utils';
 import { ProductImage } from '../../../shared/components/ProductImage';
 import { MultiImageInput } from '../../../shared/components/MultiImageInput';
-import { TryOnImageInput } from '../../../shared/components/TryOnImageInput';
+import { TryOnDeliveryToggle } from '../../../shared/components/TryOnDeliveryToggle';
 
 interface AdminProductsPageProps {
   products: ProductDoc[];
@@ -99,8 +99,7 @@ export function AdminProductsPage({
   const [formFabric, setFormFabric] = useState('');
   const [formSizes, setFormSizes] = useState<string[]>(['S', 'M', 'L', 'XL']);
   const [formColorsText, setFormColorsText] = useState('');
-  const [formTryOnImage, setFormTryOnImage] = useState('');
-  const [formTryOnType, setFormTryOnType] = useState<TryOnType>('upper');
+  const [formTryOnDelivery, setFormTryOnDelivery] = useState(false);
   const [formIsTrending, setFormIsTrending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -124,6 +123,10 @@ export function AdminProductsPage({
   }, [products, search, statusFilter]);
 
   function openCreateModal() {
+    const defaultCat = categories[0];
+    const isClothingCat =
+      (defaultCat?.name || '').toLowerCase().includes('cloth') ||
+      defaultCat?.id === 'cat-cloths';
     setDetailProduct(null);
     setEditingProduct(null);
     setCreating(true);
@@ -132,7 +135,7 @@ export function AdminProductsPage({
     setFormPrice('');
     setFormDiscount('0');
     setFormStock('10');
-    setFormCategoryId(categories[0]?.id || 'cat-mobiles');
+    setFormCategoryId(defaultCat?.id || 'cat-mobiles');
     setFormSellerId(sellers[0]?.uid || 'seller-hafeez-tech');
     setFormImages([STUDIO_IMAGES.mobileFlagship]);
     setFormStatus('approved');
@@ -143,8 +146,7 @@ export function AdminProductsPage({
     setFormFabric('');
     setFormSizes(['S', 'M', 'L', 'XL']);
     setFormColorsText('');
-    setFormTryOnImage('');
-    setFormTryOnType('upper');
+    setFormTryOnDelivery(isClothingCat);
     setFormIsTrending(false);
   }
 
@@ -180,8 +182,7 @@ export function AdminProductsPage({
     setFormFabric(product.fabric || '');
     setFormSizes(Array.isArray(product.sizes) ? product.sizes : []);
     setFormColorsText(Array.isArray(product.colors) ? product.colors.join(', ') : '');
-    setFormTryOnImage(product.tryOnImage || '');
-    setFormTryOnType(product.tryOnType || 'upper');
+    setFormTryOnDelivery(Boolean(product.tryOnDelivery));
     setFormIsTrending(Boolean(product.isTrending));
   }
 
@@ -265,13 +266,9 @@ export function AdminProductsPage({
     if (Array.isArray(sizes) && sizes.length > 0) payload.sizes = sizes.slice(0, 16);
     const colors = overrides.colors ?? product.colors;
     if (Array.isArray(colors) && colors.length > 0) payload.colors = colors.slice(0, 16);
-    const tryOnImage = (overrides.tryOnImage ?? product.tryOnImage ?? '').trim();
-    if (tryOnImage && tryOnImage.length <= 800000) {
-      payload.tryOnImage = tryOnImage;
-      const tryOnType = overrides.tryOnType ?? product.tryOnType;
-      if (tryOnType) payload.tryOnType = tryOnType;
-    } else if (overrides.tryOnImage === '') {
-      payload.tryOnImage = '';
+    const tryOnDelivery = overrides.tryOnDelivery ?? product.tryOnDelivery;
+    if (typeof tryOnDelivery === 'boolean') {
+      payload.tryOnDelivery = tryOnDelivery;
     }
     const isTrending = overrides.isTrending ?? product.isTrending;
     if (typeof isTrending === 'boolean') payload.isTrending = isTrending;
@@ -386,8 +383,7 @@ export function AdminProductsPage({
           fabric: formFabric.trim(),
           sizes: formSizes,
           colors: parsedColors,
-          tryOnImage: formTryOnImage.trim(),
-          tryOnType: formTryOnType,
+          tryOnDelivery: formTryOnDelivery,
           isTrending: formIsTrending,
           status: formStatus,
           rejectReason:
@@ -412,6 +408,7 @@ export function AdminProductsPage({
           gender: formGender,
           ageGroup: formAgeGroup,
           subCategory: formSubCategory.trim().slice(0, 80),
+          tryOnDelivery: formTryOnDelivery,
           isTrending: formIsTrending,
           status: formStatus,
           rejectReason: '',
@@ -422,10 +419,6 @@ export function AdminProductsPage({
         if (formFabric.trim()) createPayload.fabric = formFabric.trim().slice(0, 80);
         if (formSizes.length > 0) createPayload.sizes = formSizes.slice(0, 16);
         if (parsedColors.length > 0) createPayload.colors = parsedColors;
-        if (formTryOnImage.trim()) {
-          createPayload.tryOnImage = formTryOnImage.trim();
-          createPayload.tryOnType = formTryOnType;
-        }
         await setDoc(doc(db, 'products', id), createPayload);
         onNotify('success', 'New product added to catalog.');
       }
@@ -556,6 +549,12 @@ export function AdminProductsPage({
                             <p className="font-medium text-white group-hover:text-indigo-300 transition-colors line-clamp-1">
                               {product.title}
                             </p>
+                            {product.tryOnDelivery && (
+                              <span className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold">
+                                <Truck className="w-3 h-3 shrink-0" />
+                                <span>Try on Delivery Time</span>
+                              </span>
+                            )}
                             {product.status === 'rejected' && product.rejectReason && (
                               <p className="text-xs text-red-400 line-clamp-1">
                                 Reason: {product.rejectReason}
@@ -661,6 +660,12 @@ export function AdminProductsPage({
                   {detailProduct.categoryName} · {detailProduct.status}
                 </p>
                 <h3 className="text-xl font-semibold text-white mt-1">{detailProduct.title}</h3>
+                {detailProduct.tryOnDelivery && (
+                  <span className="inline-flex items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                    <Truck className="w-3.5 h-3.5 shrink-0" />
+                    <span>Try on Delivery Time</span>
+                  </span>
+                )}
               </div>
               <button
                 type="button"
@@ -892,7 +897,17 @@ export function AdminProductsPage({
                   <label className="block text-xs font-medium text-zinc-400 mb-1">Category</label>
                   <select
                     value={formCategoryId}
-                    onChange={(e) => setFormCategoryId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setFormCategoryId(nextId);
+                      if (creating && !editingProduct) {
+                        const chosen = categories.find((c) => c.id === nextId);
+                        const isClothingCat =
+                          (chosen?.name || '').toLowerCase().includes('cloth') ||
+                          nextId === 'cat-cloths';
+                        setFormTryOnDelivery(isClothingCat);
+                      }
+                    }}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-indigo-500"
                   >
                     {categories.map((cat) => (
@@ -1094,14 +1109,10 @@ export function AdminProductsPage({
                 onNotify={onNotify}
               />
 
-              <TryOnImageInput
-                value={formTryOnImage}
-                tryOnType={formTryOnType}
-                onChangeImage={setFormTryOnImage}
-                onChangeType={setFormTryOnType}
-                sellerId={formSellerId || editingProduct?.sellerId || 'admin-catalog'}
+              <TryOnDeliveryToggle
+                checked={formTryOnDelivery}
+                onChange={setFormTryOnDelivery}
                 dark
-                onNotify={onNotify}
               />
 
               <div>

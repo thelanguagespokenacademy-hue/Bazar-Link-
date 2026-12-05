@@ -7,6 +7,7 @@ import {
   ShoppingCart,
   Store,
   Trash2,
+  Truck,
 } from 'lucide-react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -34,6 +35,7 @@ export interface PlacedOrderReceipt {
   sellerShopName: string;
   total: number;
   whatsappUrl: string;
+  tryOnDelivery?: boolean;
 }
 
 interface StoreCartCheckoutPageProps {
@@ -45,8 +47,25 @@ interface StoreCartCheckoutPageProps {
   defaultPhone: string;
   defaultAddress: string;
   defaultCity: string;
-  onUpdateQty: (productId: string, delta: number, selectedSize?: string, selectedColor?: string) => void;
-  onRemoveItem: (productId: string, selectedSize?: string, selectedColor?: string) => void;
+  onUpdateQty: (
+    productId: string,
+    delta: number,
+    selectedSize?: string,
+    selectedColor?: string,
+    tryOnOnDelivery?: boolean,
+  ) => void;
+  onRemoveItem: (
+    productId: string,
+    selectedSize?: string,
+    selectedColor?: string,
+    tryOnOnDelivery?: boolean,
+  ) => void;
+  onToggleTryOnDelivery: (
+    productId: string,
+    selectedSize?: string,
+    selectedColor?: string,
+    currentTryOn?: boolean,
+  ) => void;
   onClearCart: () => void;
   onRequireAuth: () => void;
   onBrowseCatalog: () => void;
@@ -65,6 +84,7 @@ export function StoreCartCheckoutPage({
   defaultCity,
   onUpdateQty,
   onRemoveItem,
+  onToggleTryOnDelivery,
   onClearCart,
   onRequireAuth,
   onBrowseCatalog,
@@ -124,6 +144,14 @@ export function StoreCartCheckoutPage({
     [cart],
   );
 
+  const tryOnItemCount = useMemo(
+    () =>
+      cart
+        .filter((item) => Boolean(item.tryOnOnDelivery))
+        .reduce((acc, item) => acc + item.quantity, 0),
+    [cart],
+  );
+
   async function handleConfirmOrder(e: FormEvent) {
     e.preventDefault();
     if (!firebaseUser || !isVerifiedBuyer) {
@@ -163,9 +191,11 @@ export function StoreCartCheckoutPage({
             lineTotal: unitPrice * item.quantity,
             ...(item.selectedSize ? { selectedSize: item.selectedSize } : {}),
             ...(item.selectedColor ? { selectedColor: item.selectedColor } : {}),
+            ...(item.tryOnOnDelivery ? { tryOnOnDelivery: true } : {}),
           };
         });
 
+        const orderHasTryOnDelivery = group.items.some((i) => Boolean(i.tryOnOnDelivery));
         const orderTotal = Math.round(
           orderItems.reduce((sum, item) => sum + item.lineTotal, 0),
         );
@@ -188,7 +218,7 @@ export function StoreCartCheckoutPage({
             {
               status: 'Pending',
               timestamp: new Date().toISOString(),
-              note: `Order placed (${paymentMethod}). Send confirmation on WhatsApp ${settings.whatsappNumber}.`,
+              note: `Order placed (${paymentMethod}).${orderHasTryOnDelivery ? ' Includes Try on Delivery Time request at doorstep.' : ''} Send confirmation on WhatsApp ${settings.whatsappNumber}.`,
             },
           ],
           address: cleanAddress,
@@ -196,6 +226,7 @@ export function StoreCartCheckoutPage({
           phone: cleanPhone,
           paymentMethod,
           whatsappConfirmed: false,
+          tryOnDelivery: orderHasTryOnDelivery,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -219,6 +250,7 @@ export function StoreCartCheckoutPage({
           sellerShopName: group.sellerShopName,
           total: orderTotal,
           whatsappUrl,
+          tryOnDelivery: orderHasTryOnDelivery,
         });
       }
 
@@ -281,6 +313,12 @@ export function StoreCartCheckoutPage({
                     {rec.sellerShopName} ·{' '}
                     <span className="tabular-nums">{formatPKR(rec.total)}</span>
                   </p>
+                  {rec.tryOnDelivery && (
+                    <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold">
+                      <Truck className="w-3 h-3 shrink-0" />
+                      <span>{t.tryOnDeliveryTag}</span>
+                    </span>
+                  )}
                 </div>
                 <a
                   href={rec.whatsappUrl}
@@ -326,116 +364,159 @@ export function StoreCartCheckoutPage({
               </p>
             )}
 
-            {groupedBySeller.map(([sellerId, group]) => (
-              <div
-                key={sellerId}
-                className="bg-white dark:bg-zinc-900 rounded-2xl border border-stone-200 dark:border-zinc-800 overflow-hidden"
-              >
-                <div className="px-4 py-3 bg-[#F7F7F5] dark:bg-zinc-800/70 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                    {group.sellerShopName}
-                  </span>
-                  <span className="font-semibold text-zinc-700 dark:text-zinc-200 tabular-nums">
-                    Subtotal: {formatPKR(group.subtotal)}
-                  </span>
-                </div>
+            {groupedBySeller.map(([sellerId, group]) => {
+              const groupHasTryOn = group.items.some((i) => Boolean(i.tryOnOnDelivery));
+              return (
+                <div
+                  key={sellerId}
+                  className="bg-white dark:bg-zinc-900 rounded-2xl border border-stone-200 dark:border-zinc-800 overflow-hidden"
+                >
+                  <div className="px-4 py-3 bg-[#F7F7F5] dark:bg-zinc-800/70 border-b border-stone-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
+                        <Store className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                        {group.sellerShopName}
+                      </span>
+                      {groupHasTryOn && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
+                          <Truck className="w-3 h-3 shrink-0" />
+                          <span>{t.tryOnDeliveryTag}</span>
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-200 tabular-nums">
+                      Subtotal: {formatPKR(group.subtotal)}
+                    </span>
+                  </div>
 
-                <div className="divide-y divide-stone-100 dark:divide-zinc-800">
-                  {group.items.map((item) => {
-                    const unitPrice = getDiscountedPrice(item.product.price, item.product.discount);
-                    const rowKey = `${item.product.id}-${item.selectedSize || ''}-${item.selectedColor || ''}`;
-                    return (
-                      <div key={rowKey} className="p-3.5 sm:p-4 flex items-start sm:items-center gap-3.5">
-                        <ProductImage
-                          src={(Array.isArray(item.product.images) ? item.product.images[0] : '') || ''}
-                          alt={item.product.title || 'Product'}
-                          category={item.product.categoryName || 'General'}
-                          className="w-20 h-20 rounded-xl object-cover border border-stone-100 dark:border-zinc-800 bg-[#F1F2EE] shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-sm text-zinc-900 dark:text-white line-clamp-2">
-                            {item.product.title}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
-                            <span>{formatPKR(unitPrice)} each</span>
-                            {item.selectedSize && (
-                              <span className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 font-semibold text-zinc-700 dark:text-zinc-300">
-                                {item.selectedSize}
-                              </span>
-                            )}
-                            {item.selectedColor && (
-                              <span className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 font-medium text-zinc-700 dark:text-zinc-300">
-                                {item.selectedColor}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center justify-between gap-3 mt-3">
-                            <div className="inline-flex items-center border border-stone-200 dark:border-zinc-700 rounded-xl bg-[#F1F2EE] dark:bg-zinc-800">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onUpdateQty(
-                                    item.product.id,
-                                    -1,
-                                    item.selectedSize,
-                                    item.selectedColor,
-                                  )
-                                }
-                                aria-label="Decrease quantity"
-                                className="w-10 h-10 flex items-center justify-center text-zinc-700 dark:text-zinc-200 cursor-pointer"
-                              >
-                                <Minus className="w-3.5 h-3.5" />
-                              </button>
-                              <span className="px-2.5 text-xs font-bold tabular-nums dark:text-white">
-                                {item.quantity}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={item.quantity >= item.product.stock}
-                                onClick={() =>
-                                  onUpdateQty(
-                                    item.product.id,
-                                    1,
-                                    item.selectedSize,
-                                    item.selectedColor,
-                                  )
-                                }
-                                aria-label="Increase quantity"
-                                className="w-10 h-10 flex items-center justify-center text-zinc-700 dark:text-zinc-200 disabled:opacity-40 cursor-pointer"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                              </button>
+                  <div className="divide-y divide-stone-100 dark:divide-zinc-800">
+                    {group.items.map((item) => {
+                      const unitPrice = getDiscountedPrice(item.product.price, item.product.discount);
+                      const isTryOnSelected = Boolean(item.tryOnOnDelivery);
+                      const canToggleTryOn = item.product.tryOnDelivery !== false;
+                      const rowKey = `${item.product.id}-${item.selectedSize || ''}-${item.selectedColor || ''}-${isTryOnSelected ? '1' : '0'}`;
+                      return (
+                        <div key={rowKey} className="p-3.5 sm:p-4 flex items-start sm:items-center gap-3.5">
+                          <ProductImage
+                            src={(Array.isArray(item.product.images) ? item.product.images[0] : '') || ''}
+                            alt={item.product.title || 'Product'}
+                            category={item.product.categoryName || 'General'}
+                            className="w-20 h-20 rounded-xl object-cover border border-stone-100 dark:border-zinc-800 bg-[#F1F2EE] shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-sm text-zinc-900 dark:text-white line-clamp-2">
+                              {item.product.title}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+                              <span>{formatPKR(unitPrice)} each</span>
+                              {item.selectedSize && (
+                                <span className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 font-semibold text-zinc-700 dark:text-zinc-300">
+                                  {item.selectedSize}
+                                </span>
+                              )}
+                              {item.selectedColor && (
+                                <span className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 font-medium text-zinc-700 dark:text-zinc-300">
+                                  {item.selectedColor}
+                                </span>
+                              )}
                             </div>
 
-                            <div className="flex items-center gap-2">
-                              <p className="font-bold text-sm text-zinc-900 dark:text-white tabular-nums">
-                                {formatPKR(unitPrice * item.quantity)}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onRemoveItem(
-                                    item.product.id,
-                                    item.selectedSize,
-                                    item.selectedColor,
-                                  )
-                                }
-                                aria-label={`Remove ${item.product.title}`}
-                                className="w-10 h-10 rounded-xl text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer inline-flex items-center justify-center"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                            {(isTryOnSelected || canToggleTryOn) && (
+                              <div className="mt-2">
+                                <button
+                                  type="button"
+                                  disabled={!canToggleTryOn}
+                                  onClick={() =>
+                                    onToggleTryOnDelivery(
+                                      item.product.id,
+                                      item.selectedSize,
+                                      item.selectedColor,
+                                      isTryOnSelected,
+                                    )
+                                  }
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+                                    isTryOnSelected
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                                      : 'bg-stone-50 dark:bg-zinc-800/70 border-stone-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:border-emerald-500'
+                                  }`}
+                                >
+                                  <Truck className="w-3 h-3 shrink-0" />
+                                  <span>
+                                    {isTryOnSelected ? t.tryOnDeliveryTag : t.enableTryOnDelivery}
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between gap-3 mt-3">
+                              <div className="inline-flex items-center border border-stone-200 dark:border-zinc-700 rounded-xl bg-[#F1F2EE] dark:bg-zinc-800">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateQty(
+                                      item.product.id,
+                                      -1,
+                                      item.selectedSize,
+                                      item.selectedColor,
+                                      isTryOnSelected,
+                                    )
+                                  }
+                                  aria-label="Decrease quantity"
+                                  className="w-10 h-10 flex items-center justify-center text-zinc-700 dark:text-zinc-200 cursor-pointer"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="px-2.5 text-xs font-bold tabular-nums dark:text-white">
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={item.quantity >= item.product.stock}
+                                  onClick={() =>
+                                    onUpdateQty(
+                                      item.product.id,
+                                      1,
+                                      item.selectedSize,
+                                      item.selectedColor,
+                                      isTryOnSelected,
+                                    )
+                                  }
+                                  aria-label="Increase quantity"
+                                  className="w-10 h-10 flex items-center justify-center text-zinc-700 dark:text-zinc-200 disabled:opacity-40 cursor-pointer"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <p className="font-bold text-sm text-zinc-900 dark:text-white tabular-nums">
+                                  {formatPKR(unitPrice * item.quantity)}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onRemoveItem(
+                                      item.product.id,
+                                      item.selectedSize,
+                                      item.selectedColor,
+                                      isTryOnSelected,
+                                    )
+                                  }
+                                  aria-label={`Remove ${item.product.title}`}
+                                  className="w-10 h-10 rounded-xl text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer inline-flex items-center justify-center"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <form
@@ -450,6 +531,18 @@ export function StoreCartCheckoutPage({
                 {formatPKR(grandTotal)}
               </span>
             </div>
+
+            {tryOnItemCount > 0 && (
+              <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+                <Truck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                <div>
+                  <span className="font-bold">{t.tryOnDeliveryTag}:</span>{' '}
+                  <span className="tabular-nums">
+                    {tryOnItemCount} {tryOnItemCount === 1 ? 'item' : 'items'} tagged for doorstep fitting on delivery.
+                  </span>
+                </div>
+              </div>
+            )}
 
             {!isVerifiedBuyer ? (
               <div className="space-y-3 py-2">

@@ -22,7 +22,6 @@ export type PayoutStatus = 'requested' | 'paid';
 
 export type FashionGender = 'men' | 'women' | 'boys' | 'girls' | 'unisex';
 export type FashionAgeGroup = 'kids_2_5' | 'kids_6_9' | 'kids_10_14' | 'teens' | 'adults';
-export type TryOnType = 'upper' | 'lower' | 'full';
 
 export type CategoryIconName =
   | 'Smartphone'
@@ -82,7 +81,7 @@ export interface ProductDoc {
   categoryName: string;
   status: ProductStatus;
   rejectReason: string;
-  // Fashion & Virtual Try-On optional fields (backward-compatible)
+  // Fashion & Try on Delivery Time optional fields (backward-compatible)
   discount?: number;
   gender?: FashionGender;
   ageGroup?: FashionAgeGroup;
@@ -93,8 +92,7 @@ export interface ProductDoc {
   fabric?: string;
   rating?: number;
   reviewCount?: number;
-  tryOnImage?: string;
-  tryOnType?: TryOnType;
+  tryOnDelivery?: boolean;
   isTrending?: boolean;
   createdAt?: Timestamp | Date | string;
   updatedAt?: Timestamp | Date | string;
@@ -110,6 +108,7 @@ export interface OrderItem {
   lineTotal: number;
   selectedSize?: string;
   selectedColor?: string;
+  tryOnOnDelivery?: boolean;
 }
 
 export interface TrackingEvent {
@@ -138,6 +137,7 @@ export interface OrderDoc {
   paymentMethod: PaymentMethod;
   whatsappConfirmed: boolean;
   commissionSettled?: boolean;
+  tryOnDelivery?: boolean;
   createdAt?: Timestamp | Date | string;
   updatedAt?: Timestamp | Date | string;
 }
@@ -199,6 +199,7 @@ export interface CartItem {
   quantity: number;
   selectedSize?: string;
   selectedColor?: string;
+  tryOnOnDelivery?: boolean;
 }
 
 export interface BuyerPreferences {
@@ -221,8 +222,8 @@ export interface ProductReview {
 export type AnalyticsEventName =
   | 'search'
   | 'filter_used'
-  | 'try_on_opened'
-  | 'try_on_captured'
+  | 'try_on_delivery_selected'
+  | 'try_on_delivery_toggled'
   | 'add_to_cart';
 
 export interface AnalyticsEventRecord {
@@ -245,15 +246,6 @@ export const STUDIO_IMAGES = {
   airbudsPro: '/src/assets/images/product_airbuds_pro_1795845266356.jpg',
 } as const;
 
-export const TRYON_ASSETS = {
-  hoodie: '/tryon/hoodie.png',
-  jacket: '/tryon/jacket.png',
-  kurta: '/tryon/kurta.png',
-  tshirt: '/tryon/tshirt.png',
-  jeans: '/tryon/jeans.png',
-  dress: '/tryon/dress.png',
-} as const;
-
 export const FASHION_SIZES_ADULT = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 export const FASHION_SIZES_KIDS = ['2-3Y', '4-5Y', '6-7Y', '8-9Y', '10-12Y', '13-14Y'] as const;
 export const FASHION_SUBCATEGORIES = [
@@ -274,11 +266,11 @@ export const DEFAULT_GLOBAL_SETTINGS: GlobalSettingsDoc = {
   banners: [
     {
       id: 'banner-main',
-      title: 'Modern Fashion & Local Crafts. Live Virtual Try-On.',
+      title: 'Modern Fashion & Local Crafts. Try on Delivery Time.',
       subtitle:
-        'Try hoodies, kurtas, denim jackets & dresses on your camera before ordering. Instant WhatsApp 03494300060 checkout & Cash on Delivery.',
+        'Order hoodies, kurtas, denim jackets & dresses with doorstep Try on Delivery Time. Instant WhatsApp 03494300060 checkout & Cash on Delivery.',
       image: STUDIO_IMAGES.clothsHoodie,
-      ctaText: 'Try Virtual Fitting',
+      ctaText: 'Shop Try on Delivery Time',
       categoryId: 'cat-cloths',
     },
     {

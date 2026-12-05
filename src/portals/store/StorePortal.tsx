@@ -23,8 +23,10 @@ import {
 } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../../shared/firebase';
+import { CURATED_WHATSAPP_MOBILE_PRODUCTS } from '../../shared/seed';
 import {
   DEFAULT_GLOBAL_SETTINGS,
+  STUDIO_IMAGES,
   type CartItem,
   type CategoryDoc,
   type ComplaintDoc,
@@ -55,7 +57,6 @@ import { StoreHomePage } from './pages/StoreHomePage';
 import { StoreCatalogPage, type SortOption } from './pages/StoreCatalogPage';
 import { StoreProductDetail } from './components/StoreProductModal';
 import { StoreQuickViewModal } from './components/StoreQuickViewModal';
-import { VirtualTryOnModal } from './components/VirtualTryOnModal';
 import { StoreAuthModal } from './components/StoreAuthModal';
 import { StoreCartCheckoutPage } from './pages/StoreCartCheckoutPage';
 import { StoreOrdersPage } from './pages/StoreOrdersPage';
@@ -75,6 +76,33 @@ interface StorePortalProps {
 type StoreTab = 'home' | 'browse' | 'cart' | 'orders' | 'complaints' | 'profile';
 
 const CART_STORAGE_KEY = 'bazaarlink_cart_v1';
+
+interface ParsedStoreRoute {
+  tab: StoreTab;
+  productId: string | null;
+}
+
+function parseStoreRoute(pathname: string): ParsedStoreRoute {
+  const clean = pathname.replace(/\/+$/, '');
+  const prodMatch = clean.match(/^\/store\/product\/([^/]+)$/i);
+  if (prodMatch) {
+    return {
+      tab: 'browse',
+      productId: decodeURIComponent(prodMatch[1]),
+    };
+  }
+  return { tab: 'home', productId: null };
+}
+
+function pushStorePath(path: string) {
+  try {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+  } catch {
+    // Ignore history push errors in constrained contexts
+  }
+}
 
 function loadSavedCart(): CartItem[] {
   try {
@@ -108,7 +136,10 @@ export function StorePortal({
   } = useStoreState();
   const t = STORE_STRINGS[lang];
 
-  const [tab, setTab] = useState<StoreTab>('home');
+  const initialRoute = useMemo(() => parseStoreRoute(window.location.pathname), []);
+  const [tab, setTab] = useState<StoreTab>(initialRoute.tab);
+  const [pendingProductId, setPendingProductId] = useState<string | null>(initialRoute.productId);
+
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -116,6 +147,7 @@ export function StorePortal({
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
 
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryDoc[]>([]);
   const [products, setProducts] = useState<ProductDoc[]>([]);
   const [sellers, setSellers] = useState<SellerProfile[]>([]);
@@ -129,11 +161,11 @@ export function StorePortal({
   const [presetGender, setPresetGender] = useState<FashionGender | 'all'>('all');
   const [presetMinDiscount, setPresetMinDiscount] = useState<number>(0);
   const [presetSort, setPresetSort] = useState<SortOption>('relevance');
+  const [presetTryOnOnly, setPresetTryOnOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [activeProduct, setActiveProduct] = useState<ProductDoc | null>(null);
   const [quickViewProduct, setQuickViewProduct] = useState<ProductDoc | null>(null);
-  const [tryOnProduct, setTryOnProduct] = useState<ProductDoc | null>(null);
   const [complaintOrderId, setComplaintOrderId] = useState('');
 
   const [cart, setCart] = useState<CartItem[]>(loadSavedCart);
@@ -205,8 +237,13 @@ export function StorePortal({
           snap.docs.map((d) => normalizeProductDoc(d.id, d.data() as Record<string, unknown>)),
         );
         setCatalogLoading(false);
+        setCatalogError(null);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'products'),
+      (err) => {
+        setCatalogLoading(false);
+        setCatalogError(err instanceof Error ? err.message : 'Unable to load store catalog.');
+        handleFirestoreError(err, OperationType.LIST, 'products');
+      },
     );
 
     const unsubSellers = onSnapshot(
@@ -233,6 +270,66 @@ export function StorePortal({
       unsubSettings();
     };
   }, []);
+
+  const mergedProducts = useMemo(() => {
+    if (catalogLoading) return products;
+    const existingIds = new Set(products.map((p) => p.id));
+    const missing = CURATED_WHATSAPP_MOBILE_PRODUCTS.filter((p) => !existingIds.has(p.id)).map(
+      (p, idx) =>
+        normalizeProductDoc(p.id, {
+          ...p,
+          images: [...p.images],
+          colors: [...p.colors],
+          createdAt: new Date(Date.UTC(2026, 11, 5, 16, 10 - idx, 0)).toISOString(),
+        }),
+    );
+    return missing.length > 0 ? [...missing, ...products] : products;
+  }, [catalogLoading, products]);
+
+  const mergedCategories = useMemo(() => {
+    if (categories.some((c) => c.id === 'cat-mobiles' || c.name.toLowerCase() === 'mobiles')) {
+      return categories;
+    }
+    return [
+      ...categories,
+      {
+        id: 'cat-mobiles',
+        name: 'Mobiles',
+        icon: 'Smartphone',
+        image: STUDIO_IMAGES.mobileFlagship,
+        order: categories.length + 1,
+        active: true,
+      },
+    ];
+  }, [categories]);
+
+  // Resolve deep-linked /store/product/:id once products load
+  useEffect(() => {
+    if (!pendingProductId || mergedProducts.length === 0) return;
+    const found = mergedProducts.find((p) => p.id === pendingProductId);
+    if (found) {
+      setActiveProduct(found);
+      setPendingProductId(null);
+    }
+  }, [pendingProductId, mergedProducts]);
+
+  // Sync browser Back/Forward navigation (/store, /store/product/:id)
+  useEffect(() => {
+    function handlePopState() {
+      const parsed = parseStoreRoute(window.location.pathname);
+      setTab(parsed.tab);
+      if (parsed.productId) {
+        const match = mergedProducts.find((p) => p.id === parsed.productId) || null;
+        setActiveProduct(match);
+        if (!match) setPendingProductId(parsed.productId);
+      } else {
+        setActiveProduct(null);
+        setPendingProductId(null);
+      }
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [mergedProducts]);
 
   const isVerifiedBuyer = Boolean(
     firebaseUser &&
@@ -284,15 +381,10 @@ export function StorePortal({
     };
   }, [isVerifiedBuyer, firebaseUser]);
 
-  const tryOnProducts = useMemo(
-    () => products.filter((p) => Boolean(p.tryOnImage && p.tryOnImage.trim().length > 0)),
-    [products],
-  );
-
   const liveSuggestions = useMemo(() => {
     const q = searchQuery.trim();
     if (q.length < 2) return [];
-    return products
+    return mergedProducts
       .map((p) => ({
         product: p,
         score: fuzzyMatchScore(q, [
@@ -308,7 +400,7 @@ export function StorePortal({
       .sort((a, b) => b.score - a.score)
       .slice(0, 5)
       .map((entry) => entry.product);
-  }, [products, searchQuery]);
+  }, [mergedProducts, searchQuery]);
 
   function notify(type: 'success' | 'error', text: string) {
     const id = `${Date.now()}`;
@@ -320,26 +412,26 @@ export function StorePortal({
 
   function navigateTab(nextTab: StoreTab) {
     setActiveProduct(null);
-    setTab(nextTab);
+    setPendingProductId(null);
     setMobileSearchOpen(false);
     setSearchDropdownOpen(false);
+    pushStorePath('/store');
+    setTab(nextTab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function openProductDetail(product: ProductDoc) {
     setActiveProduct(product);
+    setPendingProductId(null);
     setMobileSearchOpen(false);
     setSearchDropdownOpen(false);
+    pushStorePath(`/store/product/${encodeURIComponent(product.id)}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function openTryOn(product: ProductDoc) {
-    setTryOnProduct(product);
-    trackEvent('try_on_opened', {
-      productId: product.id,
-      title: product.title,
-      tryOnType: product.tryOnType || 'upper',
-    });
+  function handleCloseProductDetail() {
+    setActiveProduct(null);
+    pushStorePath('/store');
   }
 
   function addToCart(
@@ -347,6 +439,7 @@ export function StorePortal({
     quantity = 1,
     selectedSize?: string,
     selectedColor?: string,
+    tryOnOnDelivery = false,
   ) {
     if (product.stock <= 0) {
       notify('error', `${product.title} is currently out of stock.`);
@@ -354,13 +447,15 @@ export function StorePortal({
     }
     const size = selectedSize || product.sizes?.[0];
     const color = selectedColor || product.colors?.[0];
+    const tryOnFlag = Boolean(tryOnOnDelivery && product.tryOnDelivery !== false);
 
     setCart((prev) => {
       const idx = prev.findIndex(
         (i) =>
           i.product.id === product.id &&
           (i.selectedSize || '') === (size || '') &&
-          (i.selectedColor || '') === (color || ''),
+          (i.selectedColor || '') === (color || '') &&
+          Boolean(i.tryOnOnDelivery) === tryOnFlag,
       );
       if (idx >= 0) {
         return prev.map((i, pos) =>
@@ -376,6 +471,7 @@ export function StorePortal({
           quantity: Math.min(product.stock, quantity),
           selectedSize: size,
           selectedColor: color,
+          ...(tryOnFlag ? { tryOnOnDelivery: true } : {}),
         },
       ];
     });
@@ -385,11 +481,18 @@ export function StorePortal({
       qty: quantity,
       size: size || 'none',
       color: color || 'none',
+      tryOnOnDelivery: tryOnFlag,
     });
+    if (tryOnFlag) {
+      trackEvent('try_on_delivery_selected', {
+        productId: product.id,
+        title: product.title,
+      });
+    }
     const variantLabel = [size, color].filter(Boolean).join(' · ');
     notify(
       'success',
-      `${product.title}${variantLabel ? ` (${variantLabel})` : ''} added to bag.`,
+      `${product.title}${variantLabel ? ` (${variantLabel})` : ''}${tryOnFlag ? ' [Try on Delivery Time]' : ''} added to Shopping Bag.`,
     );
   }
 
@@ -398,6 +501,7 @@ export function StorePortal({
     delta: number,
     selectedSize?: string,
     selectedColor?: string,
+    tryOnOnDelivery = false,
   ) {
     setCart((prev) =>
       prev
@@ -405,7 +509,8 @@ export function StorePortal({
           const matches =
             item.product.id === productId &&
             (item.selectedSize || '') === (selectedSize || '') &&
-            (item.selectedColor || '') === (selectedColor || '');
+            (item.selectedColor || '') === (selectedColor || '') &&
+            Boolean(item.tryOnOnDelivery) === Boolean(tryOnOnDelivery);
           if (!matches) return item;
           const next = item.quantity + delta;
           if (next <= 0) return null;
@@ -415,17 +520,72 @@ export function StorePortal({
     );
   }
 
-  function removeFromCart(productId: string, selectedSize?: string, selectedColor?: string) {
+  function removeFromCart(
+    productId: string,
+    selectedSize?: string,
+    selectedColor?: string,
+    tryOnOnDelivery = false,
+  ) {
     setCart((prev) =>
       prev.filter(
         (item) =>
           !(
             item.product.id === productId &&
             (item.selectedSize || '') === (selectedSize || '') &&
-            (item.selectedColor || '') === (selectedColor || '')
+            (item.selectedColor || '') === (selectedColor || '') &&
+            Boolean(item.tryOnOnDelivery) === Boolean(tryOnOnDelivery)
           ),
       ),
     );
+  }
+
+  function toggleCartTryOnDelivery(
+    productId: string,
+    selectedSize?: string,
+    selectedColor?: string,
+    currentTryOn = false,
+  ) {
+    const nextTryOn = !currentTryOn;
+    setCart((prev) => {
+      const targetIdx = prev.findIndex(
+        (item) =>
+          item.product.id === productId &&
+          (item.selectedSize || '') === (selectedSize || '') &&
+          (item.selectedColor || '') === (selectedColor || '') &&
+          Boolean(item.tryOnOnDelivery) === Boolean(currentTryOn),
+      );
+      if (targetIdx < 0) return prev;
+      const targetItem = prev[targetIdx];
+      const dupIdx = prev.findIndex(
+        (item, idx) =>
+          idx !== targetIdx &&
+          item.product.id === productId &&
+          (item.selectedSize || '') === (selectedSize || '') &&
+          (item.selectedColor || '') === (selectedColor || '') &&
+          Boolean(item.tryOnOnDelivery) === nextTryOn,
+      );
+      if (dupIdx >= 0) {
+        return prev
+          .map((item, idx) => {
+            if (idx === dupIdx) {
+              return {
+                ...item,
+                quantity: Math.min(item.product.stock || 99, item.quantity + targetItem.quantity),
+              };
+            }
+            if (idx === targetIdx) return null;
+            return item;
+          })
+          .filter(Boolean) as CartItem[];
+      }
+      return prev.map((item, idx) =>
+        idx === targetIdx ? { ...item, tryOnOnDelivery: nextTryOn } : item,
+      );
+    });
+    trackEvent('try_on_delivery_toggled', {
+      productId,
+      enabled: nextTryOn,
+    });
   }
 
   function handleSearchSubmit(queryText: string) {
@@ -475,7 +635,7 @@ export function StorePortal({
 
   return (
     <ErrorBoundary>
-      <div
+        <div
         dir={t.dir}
         className={`store-theme min-h-screen flex flex-col pb-16 md:pb-0 transition-colors ${
           theme === 'dark'
@@ -522,7 +682,7 @@ export function StorePortal({
                       onClick={() => navigateTab(item.key)}
                       className={`py-1 text-sm font-medium cursor-pointer transition-colors relative whitespace-nowrap ${
                         active
-                          ? 'text-emerald-800 dark:text-emerald-400 font-semibold'
+                          ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
                           : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
                       }`}
                     >
@@ -759,19 +919,21 @@ export function StorePortal({
           {activeProduct ? (
             <StoreProductDetail
               product={activeProduct}
-              allProducts={products}
-              onBack={() => setActiveProduct(null)}
+              allProducts={mergedProducts}
+              onBack={handleCloseProductDetail}
               onSelectSeller={(sellerId) => {
                 setSelectedSeller(sellerId);
                 setSelectedCategory('all');
                 setPresetGender('all');
+                setPresetTryOnOnly(false);
                 navigateTab('browse');
               }}
               onOpenProduct={openProductDetail}
-              onTryOn={openTryOn}
-              onAddToCart={(p, qty, size, color) => addToCart(p, qty, size, color)}
-              onBuyNow={(p, qty, size, color) => {
-                addToCart(p, qty, size, color);
+              onAddToCart={(p, qty, size, color, tryOnOnDelivery) =>
+                addToCart(p, qty, size, color, Boolean(tryOnOnDelivery))
+              }
+              onBuyNow={(p, qty, size, color, tryOnOnDelivery) => {
+                addToCart(p, qty, size, color, Boolean(tryOnOnDelivery));
                 navigateTab('cart');
               }}
             />
@@ -779,35 +941,37 @@ export function StorePortal({
             <StoreHomePage
               loading={catalogLoading}
               banners={settings.banners}
-              categories={categories}
-              products={products}
+              categories={mergedCategories}
+              products={mergedProducts}
               sellers={sellers}
-              onSelectCategory={(categoryId) => {
-                setSelectedCategory(categoryId);
+              onSelectCategory={(catId) => {
+                setSelectedCategory(catId);
                 setSelectedSeller('all');
                 setPresetGender('all');
                 setPresetMinDiscount(0);
                 setPresetSort('relevance');
+                setPresetTryOnOnly(false);
                 navigateTab('browse');
               }}
-              onSelectGender={(gender) => {
+              onSelectGender={(g) => {
                 setSelectedCategory('all');
                 setSelectedSeller('all');
-                setPresetGender(gender);
+                setPresetGender(g);
                 setPresetMinDiscount(0);
                 setPresetSort('relevance');
+                setPresetTryOnOnly(false);
                 navigateTab('browse');
               }}
               onSelectSeller={(sellerId) => {
                 setSelectedSeller(sellerId);
                 setSelectedCategory('all');
                 setPresetGender('all');
-                setPresetMinDiscount(0);
+                setPresetTryOnOnly(false);
                 navigateTab('browse');
               }}
               onOpenProduct={openProductDetail}
               onQuickView={(p) => setQuickViewProduct(p)}
-              onTryOn={openTryOn}
+              onTryOnDelivery={(p) => addToCart(p, 1, undefined, undefined, true)}
               onAddToCart={(p) => addToCart(p, 1)}
               onExploreCatalog={(preset) => {
                 setSelectedCategory('all');
@@ -817,27 +981,31 @@ export function StorePortal({
                 setPresetSort(
                   preset === 'newest' ? 'newest' : preset === 'trending' ? 'popular' : 'relevance',
                 );
+                setPresetTryOnOnly(preset === 'tryon_delivery');
                 navigateTab('browse');
               }}
               onOpenProfile={() => navigateTab('profile')}
             />
           ) : tab === 'browse' ? (
             <StoreCatalogPage
-              categories={categories}
-              products={products}
+              loading={catalogLoading}
+              error={catalogError}
+              categories={mergedCategories}
+              products={mergedProducts}
               sellers={sellers}
               selectedCategoryId={selectedCategory}
               selectedSellerId={selectedSeller}
               initialGender={presetGender}
               initialMinDiscount={presetMinDiscount}
               initialSort={presetSort}
+              initialTryOnOnly={presetTryOnOnly}
               searchQuery={searchQuery}
               onChangeCategory={setSelectedCategory}
               onChangeSeller={setSelectedSeller}
               onChangeSearch={setSearchQuery}
               onOpenProduct={openProductDetail}
               onQuickView={(p) => setQuickViewProduct(p)}
-              onTryOn={openTryOn}
+              onTryOnDelivery={(p) => addToCart(p, 1, undefined, undefined, true)}
               onAddToCart={(p) => addToCart(p, 1)}
             />
           ) : tab === 'cart' ? (
@@ -852,6 +1020,7 @@ export function StorePortal({
               defaultCity={savedCity}
               onUpdateQty={updateCartQty}
               onRemoveItem={removeFromCart}
+              onToggleTryOnDelivery={toggleCartTryOnDelivery}
               onClearCart={() => setCart([])}
               onRequireAuth={() => setAuthModalOpen(true)}
               onBrowseCatalog={() => navigateTab('browse')}
@@ -913,8 +1082,8 @@ export function StorePortal({
                   </span>
                 </div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed max-w-xs">
-                  Verified neighborhood fashion &amp; electronics sellers with Virtual Try-On, live
-                  parcel tracking, and Cash on Delivery across Pakistan.
+                  Verified neighborhood fashion &amp; electronics sellers with Try on Delivery Time,
+                  live parcel tracking, and Cash on Delivery across Pakistan.
                 </p>
               </div>
 
@@ -1020,21 +1189,9 @@ export function StorePortal({
           product={quickViewProduct}
           onClose={() => setQuickViewProduct(null)}
           onOpenFull={openProductDetail}
-          onTryOn={openTryOn}
-          onAddToCart={(p, size, color) => addToCart(p, 1, size, color)}
-        />
-
-        <VirtualTryOnModal
-          open={Boolean(tryOnProduct)}
-          initialProduct={tryOnProduct}
-          tryOnProducts={tryOnProducts}
-          onClose={() => setTryOnProduct(null)}
-          onAddToCart={(p, size, color) => addToCart(p, 1, size, color)}
-          onBuyNow={(p, size, color) => {
-            addToCart(p, 1, size, color);
-            navigateTab('cart');
-          }}
-          onNotify={notify}
+          onAddToCart={(p, size, color, tryOnOnDelivery) =>
+            addToCart(p, 1, size, color, Boolean(tryOnOnDelivery))
+          }
         />
 
         <StoreAuthModal

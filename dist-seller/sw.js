@@ -78,7 +78,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "seller.html",
-    "revision": "a3cd9723104de440fee25ab623c52a5d"
+    "revision": "fde381976f992a0e01de2a05d39381c1"
   }, {
     "url": "registerSW.js",
     "revision": "1872c500de691dce40960bb85481de07"
@@ -93,7 +93,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "669228ce24435bb0da9e88e5e54c54fe"
   }, {
     "url": "index.html",
-    "revision": "a3cd9723104de440fee25ab623c52a5d"
+    "revision": "fde381976f992a0e01de2a05d39381c1"
   }, {
     "url": "favicon.svg",
     "revision": "0b9101330b6f832300ac83dc3de159e2"
@@ -102,27 +102,30 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "75443a8ed9ed0da897fce32601b0cde5"
   }, {
     "url": "tryon/tshirt.png",
-    "revision": "b0a57578f991336a4bf17a72f58f2402"
+    "revision": "24cc791e0c4c0eb13f6fd822b4a6141d"
   }, {
     "url": "tryon/kurta.png",
-    "revision": "8f7e7e1dfa8dcaf12e75ee2250217fc4"
+    "revision": "12fda2a64c1277557daf45e3a677a019"
   }, {
     "url": "tryon/jeans.png",
-    "revision": "0a43c4d785d8e2629a74c82e8c1d911d"
+    "revision": "c28b4c32cc99b6bc241ebf7b4139d374"
   }, {
     "url": "tryon/jacket.png",
-    "revision": "3b819f69374ce6fe51927d2e712703ea"
+    "revision": "534b91775ecac896b7e4fd338cd33222"
   }, {
     "url": "tryon/hoodie.png",
-    "revision": "8513389362c2fba010b685a7123f433f"
+    "revision": "02c21d0cf237abc9e97c46f2283b0251"
   }, {
     "url": "tryon/dress.png",
-    "revision": "a6e07cab1535f8cd582a6356714f6a7d"
+    "revision": "3dc6d331b5fa1fcf27b084a1c09cd947"
   }, {
-    "url": "assets/seller-GJmF9OMJ.css",
+    "url": "assets/seller-jcO7g9e0.css",
     "revision": null
   }, {
-    "url": "assets/seller-Bqh7xflT.js",
+    "url": "assets/seller-B7evCQs_.js",
+    "revision": null
+  }, {
+    "url": "assets/aistudio/image_d998c781.png",
     "revision": null
   }, {
     "url": "assets/aistudio/image_ca0e7555.png",
@@ -132,6 +135,15 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": null
   }, {
     "url": "assets/aistudio/image_b703e1d5.png",
+    "revision": null
+  }, {
+    "url": "assets/aistudio/image_ac8752f3.png",
+    "revision": null
+  }, {
+    "url": "assets/aistudio/image_6d8cc5fd.png",
+    "revision": null
+  }, {
+    "url": "assets/aistudio/image_6c5f1bbb.png",
     "revision": null
   }, {
     "url": "assets/aistudio/image_5847b439.png",
@@ -156,7 +168,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "adbcf9f4407c626caca4475fb8ca8a47"
   }, {
     "url": "manifest.webmanifest",
-    "revision": "a7a7e8191e7003e5dfc4f345a9597c6c"
+    "revision": "4b4b07de9c6f2c111651d2c60b7e7c12"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html")));
